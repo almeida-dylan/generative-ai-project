@@ -1,0 +1,9 @@
+{
+  "source": "live",
+  "model": "qwen3:4b-instruct",
+  "run_date": "2026-12-10",
+  "case_id": "Q-01",
+  "applied_route": "request",
+  "validated_record": true,
+  "output": "{\"category\":\"facilities\",\"urgency\":\"urgent\",\"due_date\":null,\"quote\":\"It is standing open right now and anyone can walk into the building\"}"
+}

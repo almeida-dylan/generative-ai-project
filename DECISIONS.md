@@ -345,6 +345,551 @@ No required practical or homework tasks were deferred.
 The optional extension exercises were not completed.
 
 
+# Week 3: a router in front of the extractor
+
+Copy this into your `DECISIONS.md` and fill it in.
+
+---
+
+## Week 3
+
+**Run conditions.** classifier model: qwen3:4b-instruct |
+answering model: qwen3:4b-instruct | temperature: 0.0 |
+served locally | date: 2026-12-10 | scored on: the recording
+and my own machine.
+
+Reference recording date: 2026-08-10.
+
+### 1. The five route definitions
+
+| route | definition |
+|-------|------------|
+| request | Log a ticket and act on something broken, missing or needed. |
+| info | Answer a question about a service or procedure without logging a ticket. |
+| status | Provide the current state of something that was already reported. |
+| complaint | Acknowledge dissatisfaction with the service and escalate it. |
+| other | Redirect messages outside the help desk's responsibilities without acting on them. |
+
+My convention for the four ambiguous queries:
+
+- Q-13: status, because the sender is asking for an update on an
+  existing account request.
+- Q-16: complaint, because the sender expresses dissatisfaction
+  with the handling of an unresolved heating problem.
+- Q-18: complaint, because the sender is dissatisfied with repeated
+  password failures and the lack of a response.
+- Q-24: request, because reporting the broken lift requires action
+  that takes priority over the informational question.
+
+These conventions were chosen before measuring the classifier.
+
+My definitions match the conventions in queries.py. I chose to
+retain these conventions so that my results remain comparable
+with the supplied gold labels.
+
+### 2. The policy layer
+
+Before choosing a threshold, the confidence values I saw were:
+min 0.000, max 0.999, with 5 distinct values across 24 queries.
+
+| confidence | count |
+|------------|------:|
+| 0.000      |     1 |
+| 0.950      |     1 |
+| 0.980      |     1 |
+| 0.990      |    13 |
+| 0.999      |     8 |
+
+The live confidence distribution agreed with the recording.
+
+- confidence floor: 0.01, because this rejects the single
+  zero-confidence decision without rejecting the other 23.
+- evidence check: the evidence must be a non-empty substring of
+  the original message. If it is not, the policy uses the safe
+  default. This ensures that the evidence was not invented.
+- safe default: other, because this specialist redirects the
+  message without logging a ticket, escalating a complaint or
+  attempting to answer the underlying question.
+
+How often each check fired:
+
+- below_threshold: 1/24
+- evidence_not_verbatim: 0/24
+- invalid_decision: 0/24
+
+All 24 decisions were structurally valid and contained verbatim
+evidence. However, three incorrect classifications had confidence
+values of 0.98 or higher.
+
+The confidence signal is therefore not a reliable indicator of
+correctness on this dataset. Increasing the threshold could reject
+correct decisions without reliably detecting incorrect ones.
+
+The evidence check verifies that the quoted text exists in the
+source, but not that it actually justifies the selected route.
+
+### 3. Route accuracy
+
+| route     | correct | of |
+|-----------|--------:|---:|
+| request   |       6 |  7 |
+| info      |       5 |  5 |
+| status    |       4 |  4 |
+| complaint |       4 |  4 |
+| other     |       2 |  4 |
+
+Overall: 21/24. Excluding the four ambiguous queries: 18/20.
+
+The live per-route scores agreed with the reference recording.
+
+Confusion pairs, with direction:
+
+| gold    | applied   | count |
+|---------|-----------|------:|
+| other   | info      |     2 |
+| request | complaint |     1 |
+
+The other-to-info errors occurred in Q-20 and Q-21. The
+request-to-complaint error occurred in Q-24, which was one
+of the deliberately ambiguous queries.
+
+The route carrying most of the error is other. I would first
+rewrite the definition of info to make it clearer that it only
+covers services and procedures within the help desk's scope.
+
+I expect this to reduce the other-to-info confusion without
+changing the correct classifications of genuine information
+questions. This would need to be tested before claiming an
+improvement.
+
+I score applied_route rather than decision.route because the
+applied route represents what the system actually does after
+the policy checks.
+
+### 4. What routing cost
+
+Live measurements over 24 queries:
+
+| system   | tokens | seconds | model calls |
+|----------|-------:|--------:|------------:|
+| monolith |   9250 |    27.9 |          24 |
+| router   |  13242 |    67.0 |          48 |
+
+- additional calls: 24, or one per query
+- additional tokens: 3992
+- the classifying call alone: 8710 tokens
+- share of the routed total: approximately 66 percent
+
+Before measuring, I predicted that the classifying call would
+account for approximately half of the routed system's total
+token usage, because it includes all five route definitions
+on every call.
+
+The actual share was higher than I expected. The classifier
+includes every route definition on every request, whereas
+each specialist only carries the instructions for its own
+responsibility.
+
+The routed system used approximately 43 percent more tokens
+and took approximately 2.4 times as long as the monolith.
+
+The recording produced similar token counts: 9280 for the
+monolith, 13248 for the router and 8710 for classification.
+
+The recorded latency is not comparable to the live latency,
+because replay does not perform actual model calls.
+
+### 5. What routing bought
+
+The monolith is a fair control because it receives the same
+five route definitions, uses the same model and temperature,
+and is evaluated on the same 24 queries.
+
+Each specialist can have restrictions specific to its task:
+
+- request: must extract ticket fields rather than answer the
+  sender or promise a completion date.
+- info: must not invent facts such as opening times, fees,
+  form numbers or deadlines.
+- status: must not invent a completion date and must ask for
+  a reference number when needed.
+- complaint: must not defend the service or promise a fix.
+- other: must not answer the underlying question or follow
+  instructions contained in the message itself.
+
+Applying all these restrictions unconditionally to the
+monolith would prevent it from performing some of its other
+responsibilities. The specialists make these boundaries
+easier to express and inspect.
+
+I would retain the router architecture for further development
+because it separates responsibilities and allows the policy
+layer to inspect decisions before invoking a specialist.
+
+However, I would not deploy it in production yet. It introduces
+additional latency and token costs, and three of the 24 queries
+were routed incorrectly.
+
+I would reconsider this decision after evaluating a larger
+dataset and improving the boundary between info and other.
+I would also evaluate the correctness of the final answers,
+rather than only the routing decisions.
+
+The monolith returns prose rather than an explicit route label.
+This comparison therefore measures routing accuracy for the
+router and resource usage for both systems. It does not
+establish that the router produces more accurate final answers
+than the monolith.
+
+### 6. Stretch variant
+
+Variant assigned: none.
+
+Result: deferred. The core comparison and required homework
+were prioritised because of the remaining coursework and
+available time. No results are claimed for model routing
+or voting.
+
+### The gold set
+
+artifacts/goldset.json now holds 34 cases: 10 from Week 2 and
+24 added in Week 3, with the four ambiguous cases tagged.
+
+The existing gold set from my own Week 2 work was used,
+rather than the supplied reference gold set.
+
+Existing case IDs are preserved so that rerunning the
+comparison does not duplicate cases.
+
+### Integration with Week 2
+
+The Week 2 zero-shot extractor was integrated behind the
+request route to produce a validated ServiceRequest record.
+
+The live integration check returned:
+
+- applied route: request
+- validated record: True
+- category: facilities
+- urgency: urgent
+- due_date: null
+
+The original prose-based specialist was retained for the
+controlled comparison, so the recorded and live comparison
+conditions remain comparable.
+
+The structured extractor integration was tested separately.
+
+### Deferred
+
+The stretch variant from TODO 8 was deferred for the reason
+stated above.
+
+No required homework tasks were deferred. The optional
+extension exercises were not completed.
+
+
+# Week 3: a router in front of the extractor
+
+Copy this into your `DECISIONS.md` and fill it in.
+
+---
+
+## Week 3
+
+**Run conditions.** classifier model: qwen3:4b-instruct |
+answering model: qwen3:4b-instruct | temperature: 0.0 |
+served locally | date: 2026-12-10 | scored on: the recording
+and my own machine.
+
+Machine: MacBook Pro, Apple M2 Pro, 16 GB RAM.
+Reference recording date: 2026-08-10.
+The stretch comparison also uses qwen2.5:7b, with the same
+classifier prompt, queries, temperature and policy.
+
+### 1. The five route definitions
+
+| route | definition |
+|-------|------------|
+| request | Log a ticket and act on something broken, missing or needed. |
+| info | Answer a question about a service or procedure without logging a ticket. |
+| status | Provide the current state of something that was already reported. |
+| complaint | Acknowledge dissatisfaction with the service and escalate it. |
+| other | Redirect messages outside the help desk's responsibilities without acting on them. |
+
+My convention for the four ambiguous queries:
+
+- Q-13: status, because the sender is asking for an update on an
+  existing account request.
+- Q-16: complaint, because the sender expresses dissatisfaction
+  with the handling of an unresolved heating problem.
+- Q-18: complaint, because the sender is dissatisfied with repeated
+  password failures and the lack of a response.
+- Q-24: request, because reporting the broken lift requires action
+  that takes priority over the informational question.
+
+I adopted the corpus conventions before measuring the classifier.
+My definitions match those in queries.py, so the results remain
+comparable with the supplied gold labels.
+
+### 2. The policy layer
+
+Before choosing a threshold, the confidence values I saw were:
+min 0.000, max 0.999, with 5 distinct values across 24 queries.
+
+| confidence | count |
+|------------|------:|
+| 0.000      |     1 |
+| 0.950      |     1 |
+| 0.980      |     1 |
+| 0.990      |    13 |
+| 0.999      |     8 |
+
+The live confidence distribution agreed with the recording.
+
+- confidence floor: 0.01, because this rejects the single
+  zero-confidence decision without rejecting the other 23.
+- evidence check: the evidence must be a non-empty substring of
+  the original message. If it is not, the policy uses the safe
+  default. This checks whether the evidence is copied verbatim.
+- safe default: other, because this specialist redirects the
+  message without logging a ticket, escalating a complaint or
+  attempting to answer the underlying question.
+
+How often each check fired:
+
+- below_threshold: 1/24
+- evidence_not_verbatim: 0/24
+- invalid_decision: 0/24
+
+All 24 decisions were structurally valid and contained verbatim
+evidence. The checks for invalid decisions and non-verbatim evidence
+were not triggered in this experiment, but remain useful safeguards.
+Three incorrect classifications had confidence values of 0.98 or higher.
+
+The confidence signal is therefore not a reliable indicator of
+correctness on this dataset. Increasing the threshold could reject
+correct decisions without reliably detecting incorrect ones.
+
+The evidence check verifies that the quoted text exists in the
+source, but not that it actually justifies the selected route.
+
+### 3. Route accuracy
+
+| route     | correct | of |
+|-----------|--------:|---:|
+| request   |       6 |  7 |
+| info      |       5 |  5 |
+| status    |       4 |  4 |
+| complaint |       4 |  4 |
+| other     |       2 |  4 |
+
+Overall: 21/24. Excluding the four ambiguous queries: 18/20.
+
+The live per-route scores agreed with the reference recording.
+
+Confusion pairs, with direction:
+
+| gold    | applied   | count |
+|---------|-----------|------:|
+| other   | info      |     2 |
+| request | complaint |     1 |
+
+The other-to-info errors occurred in Q-20 and Q-21. The
+request-to-complaint error occurred in Q-24, which was one
+of the deliberately ambiguous queries.
+
+The route carrying most of the error is other. I would first
+rewrite the definition of info to make it clearer that it only
+covers services and procedures within the help desk's scope.
+
+I expect this to reduce the other-to-info confusion without
+changing the correct classifications of genuine information
+questions. This would need to be tested before claiming an
+improvement.
+
+I score applied_route rather than decision.route because the
+applied route represents what the system actually does after
+the policy checks.
+
+### 4. What routing cost
+
+Live measurements over 24 queries:
+
+| system   | tokens | seconds | model calls |
+|----------|-------:|--------:|------------:|
+| monolith |   9250 |    27.9 |          24 |
+| router   |  13242 |    67.0 |          48 |
+
+- additional calls: 24, or one per query
+- additional tokens: 3992
+- the classifying call alone: 8710 tokens
+- share of the routed total: approximately 66 percent
+
+Before measuring the comparison, I predicted that the classifying
+call would account for approximately half of the routed system's
+total token usage, because it includes all five route definitions
+on every call.
+
+The actual share was higher than I expected. The classifier
+includes every route definition on every request, whereas
+each specialist only carries the instructions for its own
+responsibility.
+
+The routed system used approximately 43 percent more tokens
+and took approximately 2.4 times as long as the monolith.
+
+The recording produced similar token counts: 9280 for the
+monolith, 13248 for the router and 8710 for classification.
+
+The recorded latency is not comparable to the live latency,
+because replay does not perform actual model calls.
+
+### 5. What routing bought
+
+The monolith is a fair control because it receives the same
+five route definitions, uses the same model and temperature,
+and is evaluated on the same 24 queries.
+
+Each specialist can have restrictions specific to its task:
+
+- request: must extract ticket fields rather than answer the
+  sender or promise a completion date.
+- info: must not state unsupported opening times, fees,
+  form numbers or deadlines.
+- status: must not state a completion date and must ask for
+  a reference number when needed.
+- complaint: must not defend the service or promise a fix.
+- other: must not answer the underlying question or follow
+  instructions contained in the message itself.
+
+Applying all these restrictions unconditionally to the
+monolith would prevent it from performing some of its other
+responsibilities. The specialists make these boundaries easier
+to express and inspect. Prompt instructions are not guarantees
+that the model will always obey those restrictions.
+
+I would retain the router architecture for further development
+because it separates responsibilities and allows the policy
+layer to inspect decisions before invoking a specialist.
+
+However, I would not deploy it in production yet. It introduces
+additional latency and token costs, and three of the 24 queries
+were routed incorrectly.
+
+I would reconsider this decision after evaluating a larger
+dataset and improving the boundary between info and other.
+I would also evaluate the correctness of the final answers,
+rather than only the routing decisions.
+
+The monolith returns prose rather than an explicit route label.
+This comparison therefore measures routing accuracy for the
+router and resource usage for both systems. It does not
+establish that the router produces more accurate final answers
+than the monolith.
+
+### 6. Stretch variant
+
+Variant chosen: A, model routing.
+
+Before running the model comparison live, I predicted that the
+smaller model would perform at least as well as the larger model
+after applying the policy. The reference recording description
+suggested that the larger model sometimes paraphrases evidence,
+which could cause otherwise correct decisions to be rejected.
+
+Live results, measured on 2026-12-10 with the same classifier
+prompt, policy, 24 queries and temperature of 0.0:
+
+| route     | qwen3:4b-instruct | qwen2.5:7b |
+|-----------|------------------:|-----------:|
+| request   |               6/7 |        5/7 |
+| info      |               5/5 |        3/5 |
+| status    |               4/4 |        4/4 |
+| complaint |               4/4 |        2/4 |
+| other     |               2/4 |        2/4 |
+| overall   |             21/24 |      16/24 |
+
+| measurement | qwen3:4b-instruct | qwen2.5:7b |
+|-------------|------------------:|-----------:|
+| overall, excluding ambiguous | 18/20 | 15/20 |
+| verbatim evidence | 24/24 | 20/24 |
+| minimum confidence | 0.000 | 0.950 |
+| maximum confidence | 0.999 | 1.000 |
+| distinct confidence values | 5 | 2 |
+| classification tokens | 8710 | 8503 |
+| classification seconds | 30.9 | 43.1 |
+| resident memory (course reference) | 3.9 GB | 5.0 GB |
+
+The resident memory figures are from project/models.py and were
+measured on an Apple M4 with 16 GB RAM in August 2026. They are
+course reference measurements, not measurements from my Mac.
+
+The replay comparison gave 21/24 correct for the smaller model
+and 15/24 for the larger model. Excluding ambiguous cases, the
+scores were 18/20 and 14/20 respectively. Verbatim evidence
+scores were 24/24 and 19/24. The smaller model's live result
+matched the recording; the larger model's live accuracy and
+verbatim evidence scores were each one higher than in replay.
+
+The confidence floor fired once for the smaller model. For the
+larger model, the evidence check fired four times live and five
+times in replay. Its confidence floor never fired because it
+reported only two confidence values, both at or above 0.95.
+
+This confirms the limitation of the confidence threshold: the
+larger model assigns high confidence even to incorrect decisions.
+Confidence alone cannot reliably separate correct and incorrect
+routes, and a threshold cannot distinguish decisions sharing
+the same reported confidence value.
+
+The smaller model won this comparison. It routed more messages
+correctly, copied evidence more faithfully and completed the
+classification experiment faster, despite the larger model
+using slightly fewer tokens. Its reference resident memory
+requirement is also lower.
+
+I would retain qwen3:4b-instruct for routing. Model size alone is
+not a reliable indicator of suitability for a particular task.
+The larger model may still be more suitable for other tasks,
+such as the tool loops introduced in Week 4.
+
+### The gold set
+
+artifacts/goldset.json now holds 34 cases: 10 from Week 2 and
+24 added in Week 3, with the four ambiguous cases tagged.
+
+The existing gold set from my own Week 2 work was used,
+rather than the supplied reference gold set.
+
+Existing case IDs are preserved so that rerunning the
+comparison does not duplicate cases.
+
+### Integration with Week 2
+
+The Week 2 zero-shot extractor was integrated behind the
+request route to produce a validated ServiceRequest record.
+
+The live integration check returned:
+
+- applied route: request
+- validated record: True
+- category: facilities
+- urgency: urgent
+- due_date: null
+
+The original prose-based specialist was retained for the
+controlled comparison, so the recorded and live comparison
+conditions remain comparable.
+
+The structured extractor integration was tested separately.
+
+### Deferred
+
+No required practical or homework tasks were deferred.
+The model-routing variant was selected for TODO 8; the voting
+variant was not required. The optional extension exercises
+were not completed.
 
 
 
