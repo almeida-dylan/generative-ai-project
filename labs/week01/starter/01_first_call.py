@@ -43,7 +43,12 @@ def main() -> int:
         #     temperature=0.0
         #     max_tokens=200
         #   Assign the result to `reply`.
-        reply = None
+        reply = client.chat.completions.create(
+            model=SMALL.name,
+            messages=[{"role": "user", "content": QUESTION}],
+            temperature=0.0,
+            max_tokens=200,
+        )
 
         elapsed = time.perf_counter() - started
 
@@ -57,18 +62,28 @@ def main() -> int:
         step.detail(finish_reason=reply.choices[0].finish_reason)
 
     # TODO 2. Print four things, and be ready to say what each one means.
-    #
-    #   a. the answer text            reply.choices[0].message.content
-    #   b. the finish reason          reply.choices[0].finish_reason
-    #      What would it say if the answer had been cut off, and how would
-    #      your program know the difference between that and a short answer?
-    #   c. the token counts           reply.usage.prompt_tokens
-    #                                 reply.usage.completion_tokens
-    #      Which of the two do you control, and how?
-    #   d. the elapsed time           `elapsed`, computed above
-    #      Which part of it would a user actually feel?
+    #     #
+    #     #   a. the answer text            reply.choices[0].message.content
+    #     #   b. the finish reason          reply.choices[0].finish_reason
+    #     #      What would it say if the answer had been cut off, and how would
+    #     #      your program know the difference between that and a short answer?
+    #     #   c. the token counts           reply.usage.prompt_tokens
+    #     #                                 reply.usage.completion_tokens
+    #     #      Which of the two do you control, and how?
+    #     #   d. the elapsed time           `elapsed`, computed above
+    #     #      Which part of it would a user actually feel?
     #
     print("\n--- TODO 2: print the four things here ---\n")
+    print("Answer:", reply.choices[0].message.content)
+    print("Finish reason:", reply.choices[0].finish_reason)
+    print(
+        "Tokens:",
+        reply.usage.prompt_tokens,
+        "prompt /",
+        reply.usage.completion_tokens,
+        "completion"
+    )
+    print(f"Elapsed time: {elapsed:.3f} seconds")
 
     # TODO 3. Close the trace.
     #   Call rec.finish(...) with:
@@ -81,6 +96,11 @@ def main() -> int:
     #   It should report one record in traces.jsonl. From week 4 onward
     #   every run your system makes lands in that file, and week 10 builds
     #   the evaluation harness on it.
+
+    rec.finish(
+        output=reply.choices[0].message.content,
+        outcome="ok",
+    )
 
     # A free number, so that cost is visible from day one. Local calls cost
     # nothing, which is convenient and also a distortion, so the course keeps

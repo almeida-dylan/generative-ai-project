@@ -75,6 +75,31 @@ def main() -> int:
     #   models. What does this measurement tell you about switching between
     #   them inside one request, and what would you do instead?
 
+    subprocess.run(["ollama", "stop", SMALL.name])
+
+    cold_reply, cold_secs = timed(client, SHORT, SMALL.name)
+    warm_reply, warm_secs = timed(client, SHORT, SMALL.name)
+
+    rows.append({
+        "case": "cold_start",
+        "model": SMALL.name,
+        "seconds": round(cold_secs, 3),
+        "prompt_tokens": cold_reply.usage.prompt_tokens,
+        "completion_tokens": cold_reply.usage.completion_tokens,
+    })
+
+    rows.append({
+        "case": "warm_call",
+        "model": SMALL.name,
+        "seconds": round(warm_secs, 3),
+        "prompt_tokens": warm_reply.usage.prompt_tokens,
+        "completion_tokens": warm_reply.usage.completion_tokens,
+    })
+
+    print(f"Cold call: {cold_secs:.2f}s")
+    print(f"Warm call: {warm_secs:.2f}s")
+    print(f"Cold/warm ratio: {cold_secs / max(warm_secs, 1e-9):.1f}x")
+
     # TODO 8. Estimate what a real evaluation run would cost hosted.
     #
     #   In week 10 you build a golden set and run it. Assume 200 cases, each
@@ -90,6 +115,29 @@ def main() -> int:
     #
     #   Label them as estimates. They are not measurements and the price
     #   list is dated {PRICE_DATE}.
+
+    cases = 200
+    nights = 14 * 7
+
+    input_tokens = rows[1]["prompt_tokens"]
+    output_tokens = rows[1]["completion_tokens"]
+
+    print(f"\nCost estimates (price list: {PRICE_DATE})")
+
+    for tier in ("small", "large"):
+        nightly = estimate(
+            input_tokens * cases,
+            output_tokens * cases,
+            tier=tier
+        )
+
+        semester = nightly.total * nights
+
+        print(f"{tier} tier:")
+        print(f"  One evaluation: {nightly.total:.5f} EUR")
+        print(f"  Nightly for the semester: {semester:.2f} EUR")
+
+    print("Estimates, not measurements.\n")
 
     write_json("artifacts/week01_cost.json",
                {"rows": rows, "price_list_date": PRICE_DATE})

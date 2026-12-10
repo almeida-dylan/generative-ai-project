@@ -37,6 +37,20 @@ LIVE_CELLS = {
     "open_list": "List three responsibilities of a Luxembourg commune "
                  "administration. Be concise.",
 }
+
+FULL_CELLS = {
+    **LIVE_CELLS,
+    "open_short": (
+        "In one sentence, why is Luxembourg City important to the "
+        "European Union?"
+    ),
+    "open_reasoning": (
+        "A resident asks whether they need a parking vignette "
+        "if they park in a visitor bay. Explain what "
+        "information you would need before answering, and why."
+    ),
+}
+
 LIVE_RUNS = 6
 
 
@@ -54,7 +68,7 @@ def count_distinct(texts: list[str]) -> int:
     noticing that you cannot is the point. Week 10 spends the whole session
     on it.
     """
-    raise NotImplementedError("TODO 4: count the distinct strings")
+    return len(set(texts))
 
 
 def summarize(cell_name: str, texts: list[str], latencies: list[float]) -> dict:
@@ -90,7 +104,9 @@ def from_live(full: bool) -> list[dict]:
     from openai import OpenAI
     client = OpenAI(base_url=BASE_URL, api_key=API_KEY)
     rows = []
-    for pname, prompt in LIVE_CELLS.items():
+    cells = FULL_CELLS if full else LIVE_CELLS
+
+    for pname, prompt in cells.items():
         for tname, temp in (("t00", 0.0), ("t10", 1.0)):
             texts, lats = [], []
             for _ in range(LIVE_RUNS):
