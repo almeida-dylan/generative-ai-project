@@ -1,0 +1,143 @@
+{
+  "rows": [
+    {
+      "architecture": "A baseline",
+      "run": 1,
+      "plan": null,
+      "plan_problems": [],
+      "verdict": null,
+      "verdict_reason": null,
+      "reviewer_tokens": 0,
+      "reviewer_seconds": 0.0,
+      "error": null,
+      "edit_results": [],
+      "tests_green": true,
+      "refactor_green": false,
+      "refactor_problems": [
+        "discounts.py: preserve one definition of RESIDENT_RATE",
+        "discounts.py:5: duplicated numeric rate",
+        "discounts.py:7: duplicated numeric rate",
+        "discounts.py:26: duplicated numeric rate",
+        "discounts.py:30: duplicated numeric rate",
+        "discounts.py:34: duplicated numeric rate",
+        "discounts.py:43: duplicated numeric rate",
+        "pricing.py:48: hardcoded percentage label",
+        "pricing.py:41: hardcoded percentage label",
+        "pricing.py:43: hardcoded percentage label",
+        "pricing.py:45: hardcoded percentage label",
+        "report.py:9: hardcoded percentage label",
+        "report.py:10: hardcoded percentage label",
+        "report.py:11: hardcoded percentage label",
+        "report.py:12: hardcoded percentage label"
+      ],
+      "diff": "--- discounts.py\n+++ discounts.py\n@@ -2,7 +2,7 @@\n \n from booking import Booking\n \n-# The rates. These four numbers are also written out by hand in pricing.py and\n+RESIDENT_RATE = 0.10\n # again in report.py, which is the duplication task B asks you to remove.\n RESIDENT_RATE = 0.10\n OFF_PEAK_RATE = 0.20\n\n",
+      "edits_attempted": 7,
+      "edits_applied": 1,
+      "tokens": 28483,
+      "seconds": 70.5,
+      "green": false
+    },
+    {
+      "architecture": "B planner",
+      "run": 1,
+      "plan": {
+        "goal": "Refactor the discount rates so the four named constants in discounts.py are the single source of truth. Remove duplicate numeric rates in discount functions and duplicate percentage labels in pricing.py and report.py. Preserve public behavior, the published rates, and the test suite. Do not edit tests. The existing 20:00 bug has already been corrected for this task. Passing the existing tests is necessary but does not by itself complete the refactoring. Run the tests and refactor check.",
+        "steps": [
+          "Update the discount functions in discounts.py to use the constants from the top of the file.",
+          "Remove the duplicate discount rates in the discount functions.",
+          "Update the discount labels in pricing.py and report.py to use the constants from the top of the file.",
+          "Remove the duplicate discount labels in pricing.py and report.py.",
+          "Run the tests to ensure the public behavior and test suite pass."
+        ],
+        "files": [
+          "discounts.py",
+          "pricing.py",
+          "report.py"
+        ]
+      },
+      "plan_problems": [],
+      "verdict": null,
+      "verdict_reason": null,
+      "reviewer_tokens": 0,
+      "reviewer_seconds": 0.0,
+      "error": null,
+      "edit_results": [
+        "discounts.py: invalid batch",
+        "pricing.py: invalid batch",
+        "report.py:8: applied",
+        "report.py:16: applied",
+        "report.py:33: applied"
+      ],
+      "tests_green": false,
+      "refactor_green": false,
+      "refactor_problems": [
+        "discounts.py:26: duplicated numeric rate",
+        "discounts.py:30: duplicated numeric rate",
+        "discounts.py:34: duplicated numeric rate",
+        "discounts.py:43: duplicated numeric rate",
+        "pricing.py:48: hardcoded percentage label",
+        "pricing.py:41: hardcoded percentage label",
+        "pricing.py:43: hardcoded percentage label",
+        "pricing.py:45: hardcoded percentage label",
+        "report.py: invalid Python"
+      ],
+      "diff": "\n\n--- report.py\n+++ report.py\n@@ -5,7 +5,7 @@\n \n # The same four rates again, as display strings this time. Task B asks you to\n # derive these from one source rather than typing them out here.\n-RATE_LABELS = {\n+RATE_LABELS = {\"resident\": \"RESIDENT_RATE\", \"off_peak\": \"OFF_PEAK_RATE\", \"club\": \"CLUB_RATE\", \"cap\": \"MAX_TOTAL_DISCOUNT\"}\n     \"resident\": \"10%\",\n     \"off_peak\": \"20%\",\n     \"club\": \"15%\",\n@@ -13,7 +13,7 @@\n }\n \n \n-def applied_labels(booking: Booking) -> list:\n+labels.append(\"resident \" + RATE_LABELS[\"resident\"])\n     \"\"\"Which discount labels apply to this booking.\"\"\"\n \n     labels = []",
+      "edits_attempted": 3,
+      "edits_applied": 3,
+      "tokens": 5463,
+      "seconds": 32.0,
+      "green": false
+    },
+    {
+      "architecture": "C planner+reviewer",
+      "run": 1,
+      "plan": {
+        "goal": "Refactor the discount rates so the four named constants in discounts.py are the single source of truth. Remove duplicate numeric rates in discount functions and duplicate percentage labels in pricing.py and report.py. Preserve public behavior, the published rates, and the test suite. Do not edit tests. The existing 20:00 bug has already been corrected for this task. Passing the existing tests is necessary but does not by itself complete the refactoring. Run the tests and refactor check.",
+        "steps": [
+          "Update the discount functions in discounts.py to use the constants from the top of the file.",
+          "Remove the duplicate discount rates in the discount functions.",
+          "Update the discount labels in pricing.py and report.py to use the constants from the top of the file.",
+          "Remove the duplicate discount labels in pricing.py and report.py.",
+          "Run the tests to ensure the public behavior and test suite pass."
+        ],
+        "files": [
+          "discounts.py",
+          "pricing.py",
+          "report.py"
+        ]
+      },
+      "plan_problems": [],
+      "verdict": "reject",
+      "verdict_reason": "The refactoring introduced an indentation error in report.py and failed to fully centralize the discount rates, leading to test failures. The test suite must pass and all duplicated numeric rates and hardcoded percentage labels must be removed.",
+      "reviewer_tokens": 897,
+      "reviewer_seconds": 4.36,
+      "error": null,
+      "edit_results": [
+        "discounts.py: invalid batch",
+        "pricing.py: invalid batch",
+        "report.py:8: applied",
+        "report.py:16: applied",
+        "report.py:33: applied"
+      ],
+      "tests_green": false,
+      "refactor_green": false,
+      "refactor_problems": [
+        "discounts.py:26: duplicated numeric rate",
+        "discounts.py:30: duplicated numeric rate",
+        "discounts.py:34: duplicated numeric rate",
+        "discounts.py:43: duplicated numeric rate",
+        "pricing.py:48: hardcoded percentage label",
+        "pricing.py:41: hardcoded percentage label",
+        "pricing.py:43: hardcoded percentage label",
+        "pricing.py:45: hardcoded percentage label",
+        "report.py: invalid Python"
+      ],
+      "diff": "\n\n--- report.py\n+++ report.py\n@@ -5,7 +5,7 @@\n \n # The same four rates again, as display strings this time. Task B asks you to\n # derive these from one source rather than typing them out here.\n-RATE_LABELS = {\n+RATE_LABELS = {\"resident\": \"RESIDENT_RATE\", \"off_peak\": \"OFF_PEAK_RATE\", \"club\": \"CLUB_RATE\", \"cap\": \"MAX_TOTAL_DISCOUNT\"}\n     \"resident\": \"10%\",\n     \"off_peak\": \"20%\",\n     \"club\": \"15%\",\n@@ -13,7 +13,7 @@\n }\n \n \n-def applied_labels(booking: Booking) -> list:\n+labels.append(\"resident \" + RATE_LABELS[\"resident\"])\n     \"\"\"Which discount labels apply to this booking.\"\"\"\n \n     labels = []",
+      "edits_attempted": 3,
+      "edits_applied": 3,
+      "tokens": 6360,
+      "seconds": 24.6,
+      "green": false
+    }
+  ]
+}

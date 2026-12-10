@@ -1,0 +1,190 @@
+{
+  "rows": [
+    {
+      "architecture": "A baseline",
+      "green": false,
+      "tool_calls": 7,
+      "tokens": 13187,
+      "error": null,
+      "seconds": 42.2
+    },
+    {
+      "architecture": "B planner",
+      "green": false,
+      "plan_ok": true,
+      "plans": [
+        {
+          "goal": "Fix the bug where off-peak discount is not applied to bookings starting exactly at 20:00",
+          "steps": [
+            "Review discounts.py rules",
+            "Modify discounts.py to include 20:00",
+            "Run the tests",
+            "Verify the fix"
+          ],
+          "suspect_file": "discounts.py"
+        }
+      ],
+      "plan_problems": [],
+      "applied": "REFUSED: that full line does not appear in the file.",
+      "verdict": null,
+      "verdict_reason": null,
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 1729,
+      "error": null,
+      "reviewer_tokens": 0,
+      "reviewer_seconds": 0.0,
+      "seconds": 11.9
+    },
+    {
+      "architecture": "C planner+reviewer",
+      "green": false,
+      "plan_ok": true,
+      "plans": [
+        {
+          "goal": "Fix the bug where off-peak discount is not applied to bookings starting exactly at 20:00",
+          "steps": [
+            "Review discounts.py rules",
+            "Modify discounts.py to include 20:00",
+            "Run the tests",
+            "Verify the fix"
+          ],
+          "suspect_file": "discounts.py"
+        }
+      ],
+      "plan_problems": [],
+      "applied": "REFUSED: that full line does not appear in the file.",
+      "verdict": "approve",
+      "verdict_reason": "Change the comparison to `>=` to match the off-peak rule of 20:00 or later.",
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 2264,
+      "error": null,
+      "reviewer_tokens": 533,
+      "reviewer_seconds": 2.62,
+      "seconds": 8.4
+    },
+    {
+      "architecture": "A baseline",
+      "green": false,
+      "tool_calls": 11,
+      "tokens": 28681,
+      "error": null,
+      "seconds": 100.8
+    },
+    {
+      "architecture": "B planner",
+      "green": false,
+      "plan_ok": true,
+      "plans": [
+        {
+          "goal": "Fix the bug where off-peak discount is not applied to bookings starting exactly at 20:00",
+          "steps": [
+            "Review discounts.py rules",
+            "Modify discounts.py to include 20:00",
+            "Run the tests",
+            "Verify the fix"
+          ],
+          "suspect_file": "discounts.py"
+        }
+      ],
+      "plan_problems": [],
+      "applied": "REFUSED: that full line does not appear in the file.",
+      "verdict": null,
+      "verdict_reason": null,
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 1731,
+      "error": null,
+      "reviewer_tokens": 0,
+      "reviewer_seconds": 0.0,
+      "seconds": 5.6
+    },
+    {
+      "architecture": "C planner+reviewer",
+      "green": false,
+      "plan_ok": true,
+      "plans": [
+        {
+          "goal": "Fix the bug where off-peak discount is not applied to bookings starting exactly at 20:00",
+          "steps": [
+            "Review discounts.py rules",
+            "Modify discounts.py to include 20:00",
+            "Run the tests",
+            "Verify the fix"
+          ],
+          "suspect_file": "discounts.py"
+        }
+      ],
+      "plan_problems": [],
+      "applied": "REFUSED: that full line does not appear in the file.",
+      "verdict": "approve",
+      "verdict_reason": "Change the comparison to `>=` to match the off-peak rule of 20:00 or later.",
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 2261,
+      "error": null,
+      "reviewer_tokens": 532,
+      "reviewer_seconds": 1.54,
+      "seconds": 7.3
+    },
+    {
+      "architecture": "A baseline",
+      "green": true,
+      "tool_calls": 9,
+      "tokens": 17663,
+      "error": null,
+      "seconds": 30.6
+    },
+    {
+      "architecture": "B planner",
+      "green": false,
+      "plan_ok": true,
+      "plans": [
+        {
+          "goal": "Fix the bug where off-peak discount is not applied to bookings starting exactly at 20:00",
+          "steps": [
+            "Review discounts.py rules",
+            "Modify discounts.py to include 20:00",
+            "Run the tests",
+            "Verify the fix"
+          ],
+          "suspect_file": "discounts.py"
+        }
+      ],
+      "plan_problems": [],
+      "applied": "REFUSED: that full line does not appear in the file.",
+      "verdict": null,
+      "verdict_reason": null,
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 1731,
+      "error": null,
+      "reviewer_tokens": 0,
+      "reviewer_seconds": 0.0,
+      "seconds": 5.6
+    },
+    {
+      "architecture": "C planner+reviewer",
+      "green": false,
+      "plan_ok": true,
+      "plans": [
+        {
+          "goal": "Fix the bug where off-peak discount is not applied to bookings starting exactly at 20:00",
+          "steps": [
+            "Review discounts.py rules",
+            "Modify discounts.py to include 20:00",
+            "Run the tests",
+            "Verify the fix"
+          ],
+          "suspect_file": "discounts.py"
+        }
+      ],
+      "plan_problems": [],
+      "applied": "REFUSED: that full line does not appear in the file.",
+      "verdict": "approve",
+      "verdict_reason": "Change the comparison to `>=` to match the off-peak rule of 20:00 or later.",
+      "fix": "discounts.py: return start_hour > OFF_PEAK_FROM_HOUR -> return start_hour >= OFF_PEAK_FROM_HOUR",
+      "tokens": 2267,
+      "error": null,
+      "reviewer_tokens": 534,
+      "reviewer_seconds": 1.56,
+      "seconds": 7.3
+    }
+  ]
+}

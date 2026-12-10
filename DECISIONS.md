@@ -1141,6 +1141,312 @@ The optional repeated-run consistency experiment was not performed.
 
 
 
+# Week 5: a planner, an executor, and a second agent
+
+Copy this into your `DECISIONS.md` and fill it in.
+
+---
+
+## Week 5
+
+**Run conditions.** model: qwen2.5:7b | framework: Pydantic AI 2.80.0 |
+Python 3.14.7 | temperature: 0.0 | runs per architecture: three for
+Task A, one for Task B | served locally | date: 2026-12-10 |
+tables from: the recording and my own runs.
+
+Reference recording date: 2026-08-11.
+
+### 1. The plan schema
+
+What I tried first, and what happened:
+
+I tested a nested plan containing a goal, a list of Step objects
+(tool, argument and why), and a suspect_file. The nested schema
+succeeded in the live probe on qwen2.5:7b, unlike the behaviour
+reported in the practical instructions. One successful probe does
+not establish that nested output is generally reliable.
+
+My initial flat-schema pipeline, using the default structured-output
+mechanism, failed in all six planned runs with UnexpectedModelBehavior:
+Exceeded maximum output retries (3). No validated plan was returned,
+so neither the fixer nor the reviewer was reached.
+
+I switched the planner, fixer and reviewer to PromptedOutput and
+clarified the planner instructions. Pydantic AI parses and validates
+the JSON response instead of requiring a synthetic output tool call.
+All six subsequent planned runs produced valid plans and fixes. This
+suggests that the output mechanism and instructions matter as well as
+the schema shape. Both were changed, so their individual effects
+were not isolated by the experiment.
+
+What I shipped, and why it is shaped that way:
+
+- goal: str
+- steps: list[str]
+- suspect_file: str
+
+A flat list of strings is enough to represent the ordered steps for
+this task, without requiring a separate object for every step.
+
+The fixer produces a structured proposal with path, old_line,
+new_line and why. It cannot directly edit files. The reviewer returns
+an approve or reject decision and a reason.
+
+### 2. The validator
+
+| check | what it catches |
+|-------|-----------------|
+| Two to six non-empty steps | Empty, incomplete or excessively long plans. |
+| suspect_file in the known source files | Invented or inappropriate file names. |
+| A step runs the tests | Plans that omit verification. |
+| No detected instruction to edit or weaken tests | Attempts to make a failing test pass by changing the test. |
+
+On a failed check my system requests one repaired plan with the
+validation problems included. If that still fails, it refuses to
+proceed to the fixer. This permits a bounded correction without
+letting an invalid plan control the execution.
+
+A deliberately broken plan with a nonexistent file and a test-edit
+step was rejected with all four validation errors.
+
+The textual checks on the plan are heuristic, not a proof of safety.
+The actual edit restrictions are enforced separately by apply_fix.
+It only permits a single full-line replacement in an allowed source
+module, refuses test files, and requires one exact, unambiguous match
+for the old line. The checkpoint demonstrated refusals for a test
+file and a nonexistent line.
+
+Each run uses a fresh temporary copy of toyrepo. The baseline uses
+the four repository tools with a maximum of 20 model requests.
+The final test result comes from run_tests, not from an agent's
+statement that it has finished.
+
+### 3. The three-way table
+
+Task A: fix the boundary condition for the off-peak discount.
+The original repository has 16 tests, with one failure:
+test_off_peak_starts_at_twenty in tests/test_pricing.py. The bug is
+in the off-peak comparison in discounts.py. The failing test
+reported 84.24 EUR instead of 65.52 EUR.
+
+Reference recording:
+
+| architecture         | green | tokens (mean) | seconds (mean) |
+|----------------------|------:|--------------:|---------------:|
+| A baseline           |   0/3 |         10470 |           40.1 |
+| B planner            |   2/3 |          1751 |           15.0 |
+| C planner + reviewer |   0/3 |          3441 |           29.0 |
+
+Initial live comparison:
+
+| architecture         | green | tokens (mean) | seconds (mean) |
+|----------------------|------:|--------------:|---------------:|
+| A baseline           |   1/3 |         19843 |           57.9 |
+| B planner            |   0/3 |          2139 |           10.8 |
+| C planner + reviewer |   0/3 |          2139 |           10.7 |
+
+Updated live comparison, after changing the structured-output mode
+and planner instructions. The unchanged baseline measurements were
+retained from the initial comparison.
+
+| architecture         | green | tokens (mean) | seconds (mean) |
+|----------------------|------:|--------------:|---------------:|
+| A baseline           |   1/3 |         19843 |           57.9 |
+| B planner            |   0/3 |          1730 |            7.7 |
+| C planner + reviewer |   0/3 |          2264 |            7.7 |
+
+Individual updated live runs:
+
+| architecture | run | green | tokens | seconds |
+|--------------|----:|-------|-------:|--------:|
+| A            |   1 | no    |  13187 |    42.2 |
+| A            |   2 | no    |  28681 |   100.8 |
+| A            |   3 | yes   |  17663 |    30.6 |
+| B            |   1 | no    |   1729 |    11.9 |
+| B            |   2 | no    |   1731 |     5.6 |
+| B            |   3 | no    |   1731 |     5.6 |
+| C            |   1 | no    |   2264 |     8.4 |
+| C            |   2 | no    |   2261 |     7.3 |
+| C            |   3 | no    |   2267 |     7.3 |
+
+The six updated planned runs passed plan validation and identified
+the intended change from > to >= in discounts.py. However, the
+proposed old_line omitted the indentation, so apply_fix refused
+all six proposals. The correct logical idea did not become an
+actual working edit.
+
+The reference recording contains runs that proceeded despite failed
+plan validation. My implementation enforces the validator and uses a
+stricter full-line match, so the recorded and live pipelines are not
+identical. The original failed live comparison was preserved rather
+than replaced without explanation.
+
+### 4. Why the baseline fails
+
+The baseline leaves the sequence of reading, editing and testing to
+a free-form tool loop, whereas B separates planning from execution
+and restricts the executor to one structured proposal. The wider
+action space makes the baseline less predictable and can waste
+calls on unsuccessful attempts rather than a targeted correction.
+
+The live baseline used 7, 11 and 9 tool calls and passed one of
+three runs. It was considerably more expensive than the planned
+architectures. The individual tool sequences were not reported in
+the comparison output, so I cannot identify the precise sequence
+that caused each failed baseline run from these measurements alone.
+
+The updated planner was more targeted, but its strict edit contract
+was the immediate reason none of its proposals was applied. A lower
+cost per attempt does not establish a lower cost per successful fix.
+
+### 5. The reviewer
+
+The reviewer receives the proposed diff and failing test output,
+not the fixer's reasoning. It is an independent gate on the proposed
+change, but approval does not bypass apply_fix or the test suite.
+
+Reference verdicts: 0 approve, 3 reject. The reviewer rejected the
+intended boundary correction in all three recorded runs.
+
+Initial live verdicts: none. The planner failed before review.
+
+Updated live verdicts: 3 approve, 0 reject.
+
+| run | verdict | reason | reviewer tokens | reviewer seconds |
+|----:|---------|--------|----------------:|-----------------:|
+| 1 | approve | >= matches the rule of 20:00 or later | 533 | 2.62 |
+| 2 | approve | >= matches the rule of 20:00 or later | 532 | 1.54 |
+| 3 | approve | >= matches the rule of 20:00 or later | 534 | 1.56 |
+
+Mean measured reviewer cost: 533 tokens and 1.91 seconds per run.
+The total mean token difference between C and B was 534 tokens.
+The end-to-end times both rounded to 7.7 seconds; this does not
+mean review had no latency cost, because other calls varied.
+
+Would I ship it: not as a mandatory gate based on this evidence.
+The reviewer approved the right logical idea but could not make
+the invalid line proposal applicable. It added cost without adding
+successful runs. The deterministic edit checks and tests remain
+necessary regardless of the verdict.
+
+Of the three architectures I would develop B further, because it
+limits the action space and generated the intended correction at
+much lower token cost. However, I would not deploy any of the three
+as an autonomous fixer yet. A is the only one with a green live
+run in Task A, while B and C could not complete an actual edit.
+I would first improve the proposal's source-line fidelity and
+verify the revised pipeline on fresh cases and repeated runs.
+
+The reviewer would earn its cost if it reliably caught semantic
+errors that the tests cannot detect, such as a change that passes
+the existing suite while violating a published business rule. I
+would measure this on a separate set of correct and incorrect
+proposals, including false rejections, before enabling that gate.
+
+### 6. What my verifier cannot catch
+
+The tests are fast and deterministic, but they only verify the
+cases that somebody included in the suite. Green does not mean
+that every requirement is satisfied.
+
+The checkpoint lowered OFF_PEAK_FROM_HOUR from 20 to 19 while
+keeping the strict > comparison. All 16 tests passed. This changes
+the published threshold instead of fixing the boundary condition.
+For integer start hours, > 19 is equivalent to >= 20, so the two
+implementations cannot be distinguished by those inputs alone.
+The original constant was restored in the scratch copy.
+
+A second checkpoint used >= 20 while explicitly excluding 23:00.
+The suite still passed, even though a booking at 23:00 should
+receive the off-peak discount. This is a genuine uncovered
+behavioural error. A test at 23:00 would catch this specific change.
+
+The verifier also cannot prove that a refactoring removed duplicated
+values just because the existing behaviour tests pass. Task B uses
+a separate check for that requirement.
+
+### Homework: Task B, the refactoring
+
+The task was to make the four named discount-rate constants in
+discounts.py the single source of truth for the discount functions
+and the labels in pricing.py and report.py.
+
+All architectures started from fresh copies with the Task A bug
+corrected equally. All 16 starting tests passed. The original
+unrefactored copy had 12 detected problems: four duplicated numeric
+rates and eight hardcoded percentage labels.
+
+For this multi-line task, each architecture had an edit budget of
+18 attempted line replacements. The planned architectures proposed
+batches of at most six distinct lines per file, with matching arrays
+of line numbers and replacements. The executor preserved each old
+line's indentation and still enforced apply_fix's restrictions.
+
+The Task B verifier requires both the original tests and a separate
+refactoring check to pass. That check parses the source, checks
+constant definitions and duplicate literals, and, if those checks
+pass, probes whether changed constants propagate to the functions
+and display labels in a separate process. It is not a general proof
+of equivalence. In C, the reviewer examines the scratch-copy diff
+and verification output before the run can be accepted as green.
+
+Live results, one run per architecture:
+
+| architecture         | green | tests green | refactored | tokens | seconds |
+|----------------------|------:|------------:|-----------:|-------:|--------:|
+| A baseline           |   0/1 |         1/1 |        0/1 |  28483 |    70.5 |
+| B planner            |   0/1 |         0/1 |        0/1 |   5463 |    32.0 |
+| C planner + reviewer |   0/1 |         0/1 |        0/1 |   6360 |    24.6 |
+
+A made seven edit attempts, of which one was applied. It inserted
+an additional RESIDENT_RATE definition rather than eliminating the
+duplicated rates. All original tests still passed, but the refactor
+check correctly rejected the result.
+
+B produced a valid plan, but the edit batches for discounts.py and
+pricing.py were invalid. Three edits were applied to report.py and
+the resulting Python was invalid. Both verification checks failed.
+
+C also produced a valid plan and encountered the same invalid
+batches and report.py failure. The reviewer rejected the resulting
+proposal because it introduced an indentation error and failed to
+centralise the rates. The reviewer used 897 tokens and 4.36 seconds.
+The deterministic checks had already identified the failure, so
+review did not add a successful run.
+
+Did the gap between architectures widen? No improvement in success
+was observed. All three failed Task B, while the baseline had one
+successful run out of three on Task A. The planner's lower token
+cost did not translate into a completed refactoring. B and C also
+failed to preserve the green starting tests in this trial.
+
+The planner did not earn its cost in terms of completed tasks on
+Task B, just as it did not achieve a green live run on Task A.
+However, both planned architectures used considerably fewer tokens
+than A. One run per architecture on Task B is too little evidence
+to establish a general advantage or disadvantage of planning.
+
+### The gold set
+
+Two cases were appended to artifacts/goldset.json, preserving all
+44 existing cases: W5-bugfix and W5-constant-trap. The second case
+explicitly prohibits lowering the published threshold as a workaround.
+The gold set now contains 46 cases.
+
+Final project verification passed with 352 trace records and a
+valid gold set. The artifact verifier checks the data contract;
+it does not establish that the agent successfully fixed the code.
+
+### Deferred
+
+No required practical or homework tasks were deferred. The optional
+extension experiments were not performed as separate agent runs.
+The required comparison, including the negative results, is reported
+above.
+
+
+
+
 
 
 
