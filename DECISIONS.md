@@ -1774,8 +1774,277 @@ These are implementation boundaries rather than claims of
 production readiness.
 
 
+# Week 7: a RAG pipeline you can score
+
+Copy this into your `DECISIONS.md` and fill it in.
+
+---
 
 
+## Week 7
+
+**Run conditions.** Embedding model: nomic-embed-text:latest |
+dimensionality: 768 | chunk size: 600 characters | overlap: 80
+characters | k: 5 | store: Chroma (in memory) | date: 2026-12-10 |
+table from: my own index, compared with the recording (2026-08-11).
+Local Ollama on an Apple M2 Pro with 16 GB RAM. The homework sweep
+changes only the chunk size unless stated otherwise.
+
+### 1. The chunker
+
+Size 600, overlap 80, because this keeps enough context for a useful
+passage while avoiding an unnecessarily large index, with overlap to
+reduce information loss at chunk boundaries.
+
+The chunker works within document sections, using a fixed character
+window and a stride of 520 characters. Each chunk has its section
+heading prepended and retains its document ID and section name. The
+600-character limit applies to the section text before the heading
+is added. Gold passages are anchored to document and section rather
+than chunk IDs, so changing the chunk size does not change the gold
+set.
+
+### 2. The index
+
+95 chunks, 768 dimensions, 0.938 seconds for one full indexing run
+with nomic-embed-text:latest. Embeddings are produced locally through
+Ollama in batches of up to 32 and stored in an ephemeral Chroma
+collection with cosine distance. The keyword comparison uses simple
+term overlap with deterministic tie-breaking by chunk ID.
+
+The indexing time includes corpus embedding and construction of the
+vector index, but not retrieval queries. It is a single wall-clock
+measurement, not an average or a measurement of API cost.
+
+### 3. The table
+
+Live results, under the run conditions above:
+
+| qid | dense rank | keyword rank | dense recall@5 | keyword recall@5 | tags |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Q01 | 1 | 3 | 1.00 | 1.00 | distractor, superseded |
+| Q02 | 1 | 14 | 1.00 | 0.00 | rare-token |
+| Q03 | 1 | 1 | 1.00 | 1.00 | easy |
+| Q04 | 1 | 1 | 1.00 | 1.00 | vocabulary |
+| Q05 | 22 | 17 | 0.00 | 0.00 | multi-document |
+| Q06 | 1 | 5 | 1.00 | 1.00 | negation |
+| Q07 | 1 | 3 | 1.00 | 1.00 | easy |
+| Q08 | 1 | 1 | 1.00 | 1.00 | numeric |
+| Q09 | 1 | 2 | 1.00 | 1.00 | distractor |
+| Q10 | 1 | 1 | 1.00 | 1.00 | easy |
+| Q11 | 1 | 12 | 1.00 | 0.00 | easy |
+| Q12 | N/A | N/A | N/A | N/A | unanswerable |
+
+All eleven answerable rows match the recorded ranks and recalls.
+The recording's summary describes Q02's keyword rank as 12, but its
+actual row and our live result both give rank 14, which is the value
+reported here.
+
+Rank is the position of the first matching gold chunk in the returned
+ranking. Recall@5 counts distinct gold sections represented in the
+first five chunks, divided by the number of required gold sections.
+Retrieving multiple chunks from the same section does not increase
+recall. Q12 has no gold section, so retrieval cannot score its
+expected refusal and it is excluded from the answerable counts.
+
+The checkpoint confirmed rank 2 for a hand-checkable example, with
+section recall 0.5 when only one of two gold sections is represented
+and 1.0 once both are represented, even if several chunks come from
+the first section.
+
+### 4. Good pipeline, or easy task?
+
+Rank one on ten of eleven answerable questions is evidence that this
+small corpus and question set are easy, not that the pipeline will
+perform equally well on more difficult data.
+
+### 5. The question that fails on both
+
+Question Q05: I have just moved to Remerbaach and I own a car. What do
+I have to do at the commune?
+
+Dense rank 22, keyword rank 17, recall@5 0.00 for both retrievers.
+
+The question is compositional. It requires the arrival declaration
+section (RB-ARRIVEE::Deadline) and the parking vignette application
+section (RB-VIGNETTE::How to apply). A single broad query does not
+explicitly name both procedures, and neither retriever placed even
+one of the two required sections in its first five results.
+
+Would any chunk size fix it? None of the three tested sizes did.
+Changing the chunk size cannot combine passages from two separate
+documents into one section-aware chunk. It could change their ranks,
+but it does not address the need to retrieve both pieces of evidence.
+A possible improvement is to split the query into two subquestions,
+retrieve for each separately and merge the results. This improvement
+was not tested in the required comparison.
+
+### 6. The gold-set correction
+
+The note said that RB-1140b was rare, exact and semantically empty,
+so dense retrieval was the wrong tool and keyword search was the
+right one. It also mentioned the superseded form RB-1140a.
+
+My measurement said: Q02 (I have been asked to fill in form RB-1140b.
+What is it for?) ranks first with dense retrieval and fourteenth with
+keyword retrieval at size 600. Their recall@5 values are 1.00 and
+0.00 respectively. This is the largest rank gap in favour of dense
+retrieval in the main comparison.
+
+The corrected note in `labs/week07/starter/goldset.py` states:
+
+> The query carries the rare identifier RB-1140b. In the live
+> 600-character, 80-overlap run, dense retrieval ranks the correct
+> section first and keyword search ranks it fourteenth (recall@5
+> 1.00 versus 0.00). The identifier also appears under Visitors;
+> the superseded page has RB-1140a. Simple term overlap does not
+> reliably distinguish the application section from distractors.
+> This is evidence for this corpus and embedder, not a general
+> rule that dense retrieval wins on every rare identifier.
+
+The keyword baseline counts overlapping distinct terms rather than
+assigning special weight to rare identifiers. The identifier occurs
+in more than one section, so an exact match alone does not identify
+the correct application passage. The dense ranking suggests that
+context helps distinguish it; the experiment does not isolate which
+features of the embedding caused the difference.
+
+Finding this cost one measured comparison. Without it, the original
+claim would have remained in the gold set and a subsequent exercise
+could have been based on a false premise. Only the annotation was
+changed; the question and its gold section remain unchanged.
+
+### Homework: chunk sweep
+
+Prediction before the run: dense retrieval should generally perform
+better when the query and passage use different vocabulary. Changing
+chunk size alone is unlikely to solve the compositional question.
+
+The sweep holds the embedding model, overlap (80 characters), corpus,
+gold set, similarity measure and k (5) fixed. All three live runs
+were made on 2026-12-10.
+
+| Chunk size | Overlap | Chunks | Dimensions | Index seconds |
+| ---: | ---: | ---: | ---: | ---: |
+| 300 | 80 | 187 | 768 | 2.937 |
+| 600 | 80 | 95 | 768 | 0.938 |
+| 1200 | 80 | 57 | 768 | 0.673 |
+
+Eight questions changed rank or recall across the sweep. The table
+shows dense rank, keyword rank, dense recall@5, keyword recall@5,
+in that order, for each configuration.
+
+| qid | 300 | 600 | 1200 |
+| --- | --- | --- | --- |
+| Q01 | 1, 4, 1, 1 | 1, 3, 1, 1 | 1, 4, 1, 1 |
+| Q02 | 1, 17, 1, 0 | 1, 14, 1, 0 | 1, 4, 1, 1 |
+| Q03 | 1, 1, 1, 1 | 1, 1, 1, 1 | 1, 2, 1, 1 |
+| Q05 | 37, 16, 0, 0 | 22, 17, 0, 0 | 20, 13, 0, 0 |
+| Q06 | 1, 4, 1, 1 | 1, 5, 1, 1 | 1, 1, 1, 1 |
+| Q07 | 1, 2, 1, 1 | 1, 3, 1, 1 | 1, 2, 1, 1 |
+| Q09 | 1, 3, 1, 1 | 1, 2, 1, 1 | 1, 4, 1, 1 |
+| Q11 | 1, 18, 1, 0 | 1, 12, 1, 0 | 1, 14, 1, 0 |
+
+Questions by name:
+
+- Q01: How much does a resident parking vignette cost per year?
+  Keyword rank changes from 4 to 3 to 4, without a recall change.
+- Q02: I have been asked to fill in form RB-1140b. What is it for?
+  Keyword rank improves from 17 to 14 to 4, reaching the top five
+  only at size 1200. Dense remains first throughout.
+- Q03: Within how many days of moving in must I declare my arrival?
+  Keyword rank moves from 1 to 1 to 2.
+- Q05: I have just moved to Remerbaach and I own a car. What do I
+  have to do at the commune? Dense improves from 37 to 22 to 20;
+  keyword moves from 16 to 17 to 13. Both remain outside the top five.
+- Q06: Do I need to pay for the communal shuttle bus?
+  Keyword rank moves from 4 to 5 to 1.
+- Q07: What proof of income does the childcare voucher application
+  need? Keyword rank moves from 2 to 3 to 2.
+- Q09: How much does a copy of a birth certificate cost?
+  Keyword rank moves from 3 to 2 to 4.
+- Q11: By when must I declare my dog to the commune?
+  Keyword rank moves from 18 to 12 to 14, never reaching the top five.
+
+Q04, Q08 and Q10 remain unchanged. Q12 remains unanswerable.
+The changes between chunk sizes 300 and 1200 alone concern Q02,
+Q03, Q05, Q06, Q09 and Q11. Q01 and Q07 move at the middle size
+but return to their initial ranks at the largest size.
+
+Dense retrieval has full section recall@5 on ten of eleven
+answerable questions at every tested size. Keyword retrieval has
+full recall on eight at 300 and 600, and nine at 1200. Longer
+chunks can bring additional query terms into the same passage,
+which may explain the improved keyword result on Q02. They may
+also include unrelated text. These are possible mechanisms, not
+separately tested causes.
+
+I would retain dense retrieval at 600 characters with 80 overlap.
+It preserves the measured dense recall and rank-one results while
+indexing 95 rather than 187 chunks at size 300. Size 1200 indexes
+fewer chunks in less measured time and is a reasonable alternative,
+but can return more irrelevant text per hit. I would reconsider the
+choice after testing context usefulness, generation quality and
+end-to-end latency on a larger and more difficult gold set. The
+three indexing times are single measurements and may be influenced
+by model warm-up.
+
+The earlier chunking worksheet proposes different overlaps and
+metrics (including recall@20 and precision@5). This comparison
+instead follows the current practical: fixed overlap, section
+recall@5 and first-gold rank. Chunk-level recall can change merely
+because a section is split into more chunks; section recall avoids
+that denominator effect. Precision and chunk-level recall were not
+measured here, so no numerical comparison of those metrics is claimed.
+
+### Homework: integration and verification
+
+The retriever is wired into `app.memory.MemoryStore.search(subject,
+query, k=3)` with dense retrieval at size 600 and overlap 80. The
+`app/` package inherits the Week 6 store rather than modifying the
+historical lab. It retains persistent writes, expiry and forget.
+The public corpus is copied to the repository root. Private facts
+are filtered to the requested subject before embedding or indexing.
+A fresh ephemeral index is constructed for each nonempty search
+and its collection is deleted afterwards, so forgotten facts do
+not survive in the next retrieval index. Rebuilding the public
+corpus each time is acceptable for this small lab, but adds work.
+
+The integration checkpoint passed: retrieval of a persisted fact,
+subject isolation before indexing, empty query and k=0 handling,
+absence of a forgotten fact from the rebuilt index, and public
+handbook retrieval through the existing search interface.
+
+The requested demonstration was run:
+
+```bash
+python -m app.run --subject "A. Muller" "How do I register a new address?"
+```
+
+It reported `memory.search: 3 hits`. The relevant arrival section
+(RB-ARRIVEE::Who must declare) was second. The first and third hits
+were current and superseded parking application sections. The
+integration works, but the result also demonstrates distractors and
+the absence of a general freshness or relevance gate. It is a local
+retrieval demonstration with a trusted subject argument, not an
+authentication boundary. The original Week 6 MCP authorization
+remains unchanged.
+
+Retrieval measurements still cannot tell us whether the generated
+answer would be correct, complete, grounded, or appropriately
+refuse an unanswerable question.
+
+The original 46 gold cases were retained and 12 retrieval cases were
+added, giving 58 cases. The final `python -m project.verify` passed
+with 355 trace records and a valid gold set. No generation model
+calls were added by these retrieval experiments.
+
+### Deferred
+
+The optional query-decomposition experiment and the additional
+prediction exercise for tied retrievers were not run. The required
+comparison retains the original single-query retrieval method so
+that its compositional limitation remains visible.
 
 
 
