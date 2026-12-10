@@ -1,0 +1,76 @@
+{
+  "variant": "english_only",
+  "source": "live",
+  "model": "qwen3:4b-instruct",
+  "run_date": "2026-12-10",
+  "reference_recorded_at": null,
+  "separate_messages": true,
+  "baseline_invalid": 0,
+  "variant_invalid": 0,
+  "baseline_failures": [
+    [
+      "REQ-04",
+      "quote",
+      "quote is empty or not copied verbatim"
+    ],
+    [
+      "REQ-05",
+      "due_date",
+      "got '2026-09-30', expected None"
+    ],
+    [
+      "REQ-08",
+      "category",
+      "got 'access', expected 'hardware'"
+    ],
+    [
+      "REQ-10",
+      "due_date",
+      "got '2026-09-30', expected None"
+    ]
+  ],
+  "variant_failures": [
+    [
+      "REQ-01",
+      "due_date",
+      "got '2023-09-09', expected None"
+    ],
+    [
+      "REQ-02",
+      "category",
+      "got 'facilities', expected 'hardware'"
+    ],
+    [
+      "REQ-02",
+      "urgency",
+      "got 'urgent', expected 'standard'"
+    ],
+    [
+      "REQ-04",
+      "quote",
+      "quote is empty or not copied verbatim"
+    ],
+    [
+      "REQ-05",
+      "due_date",
+      "got '2026-09-30', expected None"
+    ],
+    [
+      "REQ-10",
+      "due_date",
+      "got '2026-09-30', expected None"
+    ]
+  ],
+  "baseline_hits": {
+    "category": 9,
+    "urgency": 10,
+    "due_date": 8,
+    "quote": 9
+  },
+  "variant_hits": {
+    "category": 9,
+    "urgency": 9,
+    "due_date": 7,
+    "quote": 9
+  }
+}

@@ -122,3 +122,243 @@ I would use the small tier for nightly evaluations to keep recurring costs low. 
 ### Deferred
 
 No required practical or homework tasks were deferred. The optional extension exercises were not completed.
+
+
+
+
+# Week 2: a structured-output extractor, measured
+
+Copy this into your `DECISIONS.md` and fill it in.
+
+---
+
+## Week 2
+
+**Run conditions.** model: qwen3:4b-instruct | temperature: 0.0 |
+prompt versions: week02-zero-shot-v1 and week02-few-shot-v1,
+plus the named sensitivity variants | served locally |
+date: 2026-12-10 | scored on: the recording and my own machine.
+
+Reference recording date: 2026-08-10.
+
+### 1. The output contract
+
+The conventions I chose, and why:
+
+- due_date, when the message states no date: null (None in Python).
+- due_date, when the message states only a relative expression: null,
+  because a relative expression is not an explicit calendar date.
+- Explicit calendar dates are represented using the ISO 8601 format
+  YYYY-MM-DD to keep the output consistent across languages.
+- quote: a non-empty substring copied character for character from the
+  original message, without translation or normalization.
+- A record that fails validation is counted as incorrect on all four
+  fields and increases the invalid record count.
+
+Empty strings and strings such as "null" are not equivalent to None.
+A correctly formatted but incorrect calendar date also counts as wrong.
+
+Counting invalid records prevents the reported scores from improving
+artificially when the model produces outputs that cannot be parsed.
+
+### 2. Zero-shot, per field
+
+| field           | correct | of |
+|-----------------|--------:|---:|
+| category        |       9 | 10 |
+| urgency         |      10 | 10 |
+| due_date        |       7 | 10 |
+| quote           |      10 | 10 |
+| invalid records |       0 | 10 |
+
+My live per-field scores agreed with the reference recording.
+
+The main failures were invented due dates in REQ-01, REQ-05 and
+REQ-10, and the incorrect category in REQ-08.
+
+The live baseline used 4058 input tokens and 525 output tokens,
+with an elapsed time of 14.1 seconds over ten documents.
+
+The estimated small-tier cost per thousand calls was 0.12316 EUR,
+against the price list dated 2026-08-10.
+
+My prediction, written before Block 3: examples will help most on
+the due_date field because they demonstrate when to return null
+instead of inventing a calendar date from a relative expression.
+
+### 3. Few-shot
+
+Examples chosen, and the job each one does:
+
+| example | why it is in the block | field it should move |
+|---------|------------------------|----------------------|
+| EX-02 | French message about a blocked lift and a safety risk | category, urgency |
+| EX-04 | Information-only message with a relative date expression | urgency, due_date |
+| EX-05 | French billing message with an explicit calendar date | category, due_date |
+| EX-01 | Access problem that does not completely block the user | category, urgency |
+
+All four examples were taken from EXAMPLE_POOL rather than DOCS,
+keeping the examples separate from the evaluation documents.
+
+| field    | zero-shot | few-shot | move |
+|----------|----------:|---------:|-----:|
+| category |      9/10 |     9/10 |   +0 |
+| urgency  |     10/10 |    10/10 |   +0 |
+| due_date |      7/10 |     8/10 |   +1 |
+| quote    |     10/10 |     9/10 |   -1 |
+| invalid  |         0 |        0 |   +0 |
+
+My prediction was correct: the due_date field improved by one
+correct extraction. However, the quote field lost one correct
+extraction, so the improvement came with a trade-off.
+
+The live per-field results agreed with the reference recording.
+
+### 4. What got worse
+
+The quote field decreased from 10/10 to 9/10. In REQ-04, the
+few-shot output failed the verbatim substring check.
+
+A possible explanation is that the examples influenced how the
+model selected and reproduced quotes. Although the example quotes
+were valid substrings, their presentation may have encouraged a
+different copying behaviour.
+
+Looking at the individual failures, the invented due date in
+REQ-01 was corrected. However, REQ-05 and REQ-10 still contained
+invented dates, and REQ-08 was still incorrectly classified as
+access instead of hardware.
+
+The few-shot prompt therefore fixed one error but introduced a
+new quote error. It did not improve every field.
+
+### 5. What the examples cost
+
+- extra input tokens per call: 364
+- per thousand calls: 364000 input tokens
+- estimated euros per thousand calls on the small tier: 0.07280 EUR,
+  against the price list dated 2026-08-10.
+
+Estimate, not a measurement of actual monetary cost.
+
+### 6. Ship it or not
+
+I would currently keep the zero-shot variant. The few-shot variant
+improved the due_date field but made the quote field worse, while
+also adding 364 input tokens to every call.
+
+The zero-shot variant is cheaper and preserves the perfect quote
+score observed in this experiment.
+
+I would reconsider this decision if a larger evaluation set showed
+that the examples consistently improved date extraction without
+introducing additional quote errors.
+
+Ten documents are not enough to confidently establish that either
+variant is generally better.
+
+### Sensitivity variant
+
+Since I completed the practical at home, I implemented and tested
+all four variants, following the instructor's forum recommendation.
+
+The few-shot prompt was used as the baseline.
+
+| field    | baseline | role | reordered | no_delimiter | english_only |
+|----------|---------:|-----:|----------:|-------------:|-------------:|
+| category |     9/10 | 9/10 |      9/10 |         9/10 |         9/10 |
+| urgency  |    10/10 |10/10 |     10/10 |         9/10 |         9/10 |
+| due_date |     8/10 | 7/10 |      8/10 |         8/10 |         7/10 |
+| quote    |     9/10 | 9/10 |      9/10 |         7/10 |         9/10 |
+| invalid  |        0 |    0 |         0 |            0 |            0 |
+
+**Role**
+
+Added the instruction "You are a senior service desk analyst."
+
+The due_date score decreased by one. The other fields remained
+unchanged. Adding a persona did not provide a measurable benefit
+in this experiment.
+
+**Reordered**
+
+Reversed the order of the four examples without changing their
+content.
+
+My prediction before running this variant was that changing the
+order would have little effect because the instructions and the
+examples themselves remained unchanged.
+
+None of the field scores changed, which agrees with my prediction.
+
+**No delimiter**
+
+Combined the instructions and document into a single user message
+instead of separating them into system and user messages.
+
+The urgency score decreased by one and the quote score decreased
+by two. Separating instructions from input data is therefore worth
+preserving in this system.
+
+**English only**
+
+Replaced the non-English examples with English examples, keeping
+four examples in total. EX-01 was repeated because the example
+pool contains only three distinct English examples.
+
+The urgency and due_date scores each decreased by one.
+
+Field errors by language:
+
+| language | documents | baseline errors | english_only errors |
+|----------|----------:|----------------:|--------------------:|
+| English  |         5 |               2 |                   3 |
+| French   |         3 |               2 |                   3 |
+| German   |         2 |               0 |                   0 |
+
+The number of errors increased for both English and French
+documents. However, the sample is too small to conclude that
+English-only examples specifically disadvantage non-English users.
+
+A larger and more balanced multilingual evaluation set, with
+comparable examples and document types, would be needed to support
+that conclusion.
+
+The reordered and no_delimiter variants were measured live because
+their implementations differ from the supplied recorded variants.
+
+### The gold set
+
+Ten cases written to artifacts/goldset.json, tagged by language,
+with an expected_behavior sentence for each case.
+
+One thing my scorer cannot currently detect:
+
+The quote scorer can verify that a quote appears verbatim in the
+original document, but it cannot determine whether that quote
+actually provides relevant evidence for the urgency classification.
+
+### Deferred
+
+No required practical or homework tasks were deferred.
+
+The optional extension exercises were not completed.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

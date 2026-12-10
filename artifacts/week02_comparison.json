@@ -1,0 +1,83 @@
+{
+  "source": "live",
+  "model": "qwen3:4b-instruct",
+  "run_date": "2026-12-10",
+  "reference_recorded_at": null,
+  "prompt_versions": {
+    "zero-shot": "week02-zero-shot-v1",
+    "few-shot": "week02-few-shot-v1"
+  },
+  "example_ids": [
+    "EX-02",
+    "EX-04",
+    "EX-05",
+    "EX-01"
+  ],
+  "zero_shot_failures": [
+    [
+      "REQ-01",
+      "due_date",
+      "got '2026-09-15', expected None"
+    ],
+    [
+      "REQ-05",
+      "due_date",
+      "got '2026-09-30', expected None"
+    ],
+    [
+      "REQ-08",
+      "category",
+      "got 'access', expected 'hardware'"
+    ],
+    [
+      "REQ-10",
+      "due_date",
+      "got '2026-09-30', expected None"
+    ]
+  ],
+  "few_shot_failures": [
+    [
+      "REQ-04",
+      "quote",
+      "quote is empty or not copied verbatim"
+    ],
+    [
+      "REQ-05",
+      "due_date",
+      "got '2026-09-30', expected None"
+    ],
+    [
+      "REQ-08",
+      "category",
+      "got 'access', expected 'hardware'"
+    ],
+    [
+      "REQ-10",
+      "due_date",
+      "got '2026-09-30', expected None"
+    ]
+  ],
+  "zero_shot_input_tokens": 4058,
+  "few_shot_input_tokens": 7698,
+  "extra_estimated_eur_per_1000_calls": 0.0728,
+  "price_list_date": "2026-08-10",
+  "zero_shot": {
+    "hits": {
+      "category": 9,
+      "urgency": 10,
+      "due_date": 7,
+      "quote": 10
+    },
+    "invalid": 0
+  },
+  "few_shot": {
+    "hits": {
+      "category": 9,
+      "urgency": 10,
+      "due_date": 8,
+      "quote": 9
+    },
+    "invalid": 0
+  },
+  "extra_input_tokens_per_call": 364.0
+}
