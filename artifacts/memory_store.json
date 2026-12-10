@@ -1,0 +1,14 @@
+{
+  "facts": [
+    {
+      "subject": "A. Muller",
+      "kind": "issue",
+      "text": "The resident reported a broken heater.",
+      "handle": "fact-80a43f22063af91bbbf71a1c5731da40",
+      "written_at": "2026-12-10T19:42:31.723550+00:00"
+    }
+  ],
+  "cases": {
+    "case-37e586eeedcfd5140af876f7e6147ef3": "A. Muller"
+  }
+}

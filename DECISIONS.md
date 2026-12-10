@@ -1445,6 +1445,333 @@ The required comparison, including the negative results, is reported
 above.
 
 
+# Week 6: memory, a stateless MCP server, and an A2A channel
+
+Copy this into your `DECISIONS.md` and fill it in.
+
+---
+
+## Week 6
+
+**Run conditions.** MCP SDK version: 2.0.0rc1 | specification
+revision: 2026-07-28 | model: qwen2.5:7b | temperature: 0.0 |
+served locally | date: 2026-12-10.
+
+The memory experiment uses the local model. The MCP and A2A
+experiments are deterministic and do not require a model call.
+`python -m pip check` reported no broken requirements.
+
+### 1. The handle
+
+Format I chose: `fact-` or `case-` followed by 32 hexadecimal
+characters generated using `secrets.token_hex(16)`. The random
+part contains 128 bits. The prefix distinguishes a stored fact
+from a case handle.
+
+A guessable handle such as `fact-0007` would reveal information
+about the sequence of records and make it possible to guess
+nearby handles. Without authorization, those guesses could
+expose another resident's data or allow unwanted modifications.
+
+Random handles reduce the risk of enumeration, but they are
+identifiers rather than proof of identity. The homework adds a
+separate authorization check instead of relying on secrecy of the
+handle alone.
+
+The memory checkpoint was run in two separate Python processes.
+The first wrote facts to disk and the second recalled them. Both
+runs passed the handle, subject scope, k, overwrite, forget and
+expiry checks. Four facts remained in the checkpoint store.
+
+### 2. Conflict and retention
+
+- A write that contradicts an older fact: overwrite the previous
+  fact with the same subject and kind. Each kind represents one
+  current value for that subject. This prevents two contradictory
+  values from being injected into the same context. The trade-off
+  is that the previous value and its history are lost. Even a
+  repeated write with the same subject and kind creates a new
+  fact handle.
+- How long a record lives: facts expire after 30 days. Expiration
+  is checked when loading or accessing facts, rather than by a
+  background timer. This is a chosen retention policy for the
+  lab, not a legal retention requirement. Case handles themselves
+  do not expire in this implementation, so their lifecycle needs
+  a separate policy in a real service.
+
+The store is a JSON file. Writes use atomic file replacement to
+avoid leaving a partially written JSON document. This does not
+make concurrent read-modify-write operations transactional: two
+server instances can still overwrite each other's updates.
+
+### 3. What k costs
+
+Default k = 3. The keyword search filters by subject before
+scoring relevance, ranks matching facts by word overlap and uses
+recency to break score ties. It returns at most k fact texts.
+
+Measured input tokens on the first model call:
+
+| k | input tokens | additional tokens vs k=0 |
+|--:|-------------:|-------------------------:|
+| 0 |           77 |                        0 |
+| 1 |           83 |                        6 |
+| 3 |          107 |                       30 |
+
+For this query, including up to three relevant facts added 30
+input tokens. Including one added 6 tokens, but that single fact
+was insufficient to answer the complete question in one turn.
+The cost depends on the lengths of the facts and tokenization;
+it is not a fixed number of tokens per fact.
+
+At four hundred facts, the current implementation still loads
+and scans the store, filters by subject, scores matching facts
+and sorts candidates. The store scan is linear in the number
+of stored facts; sorting m matching candidates costs O(m log m).
+The model does not receive all four hundred facts: k limits the
+number returned, not their combined token length. A larger
+store therefore increases retrieval work, but does not directly
+increase context size if the selected facts stay the same.
+
+Keyword overlap also misses relevant facts expressed using
+other words or languages. The `search(subject, query, k=3)`
+interface is kept in one method so Week 7 can replace its body
+with embedding-based retrieval without changing the callers.
+
+### 4. Memory off against memory on
+
+Prediction before measurement: I expect memory to increase the
+number of input tokens per call, but reduce the number of turns
+required to complete a task when relevant facts are already
+stored. Whether memory reduces the total token consumption
+depends on how much context it adds and how many additional
+calls it avoids.
+
+The experiment uses the same synthetic resident question, which
+asks for a case reference, issue and responsible service. If
+necessary, the simulated resident supplies the missing facts
+once. A turn is one model response.
+
+| configuration | input tokens | output tokens | total tokens | turns | passed |
+|---------------|-------------:|--------------:|-------------:|------:|--------|
+| memory off    |          229 |            65 |          294 |     2 | yes    |
+| memory on     |          107 |            32 |          139 |     1 | yes    |
+| k=1 probe     |           83 |            33 |          116 |     1 | no     |
+
+Without memory, the model asked for details and answered after
+receiving them. With k=3, it returned the case reference
+HD-2026-0881, the broken heater and Facilities on the first turn.
+The k=1 probe asked for further information; the probe was
+intentionally limited to one turn, so it did not finish the task.
+
+Memory increased the first-call input from 77 to 107 tokens.
+However, total usage fell from 294 to 139 tokens, a reduction
+of 155 tokens (approximately 52.7 percent), and the number of
+turns fell from two to one. The prediction held for this case.
+
+I would retain k=3 for this task, since the smaller context did
+not contain enough information. This is one synthetic task and
+one run per configuration, not evidence that memory always
+reduces total costs or that three facts is universally optimal.
+The success check looks for three expected strings; it does not
+prove that every claim in the answer is correct.
+
+### 5. The protocol, at the wire
+
+The server exposes five tools over Streamable HTTP: `remember`,
+`recall`, `forget`, `open_case` and `case_subject`. The client
+discovered all five through MCP. It opened a case and stored a
+fact on port 8000, observed `artifacts/memory_store.json` change,
+and resolved the same handle and recalled the fact on port 8001.
+
+Why the two-server handle demonstration does not prove that the
+protocol is stateless: the state is stored in a shared file, and
+the client opens a connection for each operation. Two servers
+could read the same persisted state under a session-based
+protocol too. This experiment proves shared application state,
+not the absence of protocol sessions.
+
+The initial raw request returned HTTP 400 in both modes because
+it lacked required protocol metadata in `params._meta`. Adding
+the protocol version and client capabilities corrected that
+request. The corrected modern request then returned HTTP 200 in
+both modes with no session ID, unlike the original reference
+result in the practical instructions.
+
+The SDK supports two protocol eras. For revision 2026-07-28,
+requests are self-describing and do not need an MCP session.
+The `stateless_http` flag controls the legacy transport, so I
+added a 2025-11-25 control instead of treating the flag as a
+way of switching the modern protocol back to session mode.
+
+Actual raw HTTP `tools/list` results, SDK 2.0.0rc1:
+
+| revision   | stateless_http | status | Mcp-Session-Id | answered |
+|------------|----------------|-------:|----------------|----------|
+| 2026-07-28 | True           |    200 | none           | yes      |
+| 2026-07-28 | False          |    200 | none           | yes      |
+| 2025-11-25 | True           |    200 | none           | yes      |
+| 2025-11-25 | False          |    400 | present        | no       |
+
+The error returned by the legacy session-mode server, quoted
+exactly:
+
+> Bad Request: Missing session ID
+
+JSON-RPC error code: -32600.
+
+The modern request includes revision 2026-07-28 and client
+metadata in the request envelope, plus the method routing
+header. Within each revision, the same request is sent to both
+server configurations without an initialization handshake or a
+session identifier. The legacy request is different from the
+modern request because it targets a different protocol revision.
+The legacy control returns the tool catalog in an SSE response
+when stateless; the modern response is JSON.
+
+All four checks in the revised `02_stateless.py` passed. The
+session header is inspected only as a diagnostic observation;
+it is not used to manage application state or sent by the client.
+The normal MCP client relies on the SDK's modern transport.
+
+This explains the apparent discrepancy with the practical's
+original two-row reference table. The legacy comparison produces
+that reference behavior, while the modern comparison demonstrates
+that revision 2026-07-28 does not depend on transport sessions.
+
+The application still has state. It lives in the memory store,
+and the case handle is an explicit argument used to locate it.
+Statelessness relocates state rather than abolishing it.
+
+Protocol reference: MCP Python SDK 2.0.0rc1 migration notes,
+checked 2026-12-10:
+https://github.com/modelcontextprotocol/python-sdk/blob/v2.0.0rc1/docs/whats-new.md
+
+### 6. What forget does not reach
+
+`forget(handle)` removes the fact from the persistent memory
+store and reports whether it existed. An expired fact is also
+removed from the store when expiration is checked. Neither
+operation removes information already copied into a conversation's
+message history, traces, logs, backups or earlier answers.
+
+If a resident requests deletion, future searches should no
+longer return the deleted fact. However, the system cannot claim
+that every copy has been erased. In an ongoing conversation,
+the model might still see the fact in previous messages. A real
+deletion workflow would need to address those copies and the
+case mapping separately, subject to the applicable retention
+requirements. Deleting the fact does not un-say it.
+
+### A2A demonstration: five questions
+
+1. The agent card contains the `skills` list. The client reads
+   the skill IDs to decide whether to delegate. The translation
+   agent declares `translate`, so the opening-hours question
+   is delegated and returns `heures d'ouverture`. It does not
+   declare `summarize`, so question two is not sent. Discovering
+   capabilities first avoids an unnecessary remote request.
+2. Conceptually, a task is accepted, worked on and ends in a
+   terminal state such as `completed` or `failed`. The original
+   demonstration returns the terminal state directly rather
+   than exposing intermediate states. The completed translation
+   appears in `artifact.parts[0].text`, alongside the task ID.
+3. A remote `failed` result is a task state, not necessarily an
+   HTTP error. The demonstration proposes falling back to a
+   local glossary and marking the answer degraded, or escalating
+   to a human. The independent implementation actually performs
+   the glossary fallback when an entry is available.
+4. A timeout does not establish that the remote task failed or
+   stopped running. The client retains the original task ID so
+   it can check the same task later rather than blindly submitting
+   duplicate work. The original demonstration explains this;
+   the homework implementation tests recovery of the same task.
+5. A completed task can still return an artifact whose type is
+   incompatible with the caller. If no text part is present, the
+   client reports a type mismatch instead of converting an
+   arbitrary dictionary into text. This preserves the output
+   contract and avoids presenting an unexpected data structure
+   as an answer to a resident.
+
+### Homework: handle authorization
+
+The MCP server maps two synthetic subjects to separate credentials
+supplied through environment variables. A trusted local client
+supplies the credential with its calls. The server verifies it
+against the requested subject or the subject resolved from a
+handle, rather than trusting a claimed identity or the handle
+alone. Missing credentials and unknown handles are denied.
+
+Authorization is applied to all five memory tools, including
+write and delete operations. `04_authorization.py` starts two
+local servers with temporary random credentials and a separate
+memory store. The following checks passed:
+
+- The owner resolved a case and recalled its fact on the second
+  instance.
+- Case resolution was denied without a credential, with another
+  subject's credential, and for an unknown handle.
+- Recall, remember, open_case and forget were denied when another
+  subject attempted to operate on the owner's data.
+- The owner's fact remained unchanged after the denied calls;
+  authorized deletion succeeded and was visible on both servers.
+
+The HTTP transport returned 200 for the denied tool calls, but
+MCP reported `is_error`. The test checks the tool-level result
+rather than assuming HTTP success means authorized access.
+
+This is a local teaching authorization mechanism. The credentials
+are passed as tool arguments by trusted code, not managed by a
+production authentication service. They must not be exposed in
+model prompts, logs or committed configuration. Real deployment
+would need an authenticated transport identity, protected secret
+handling, and authorization on every relevant resource.
+
+### Homework: A2A channel
+
+I implemented the channel independently in `05_a2a_homework.py`,
+leaving the supplied `03_a2a.py` demonstration unchanged. It uses
+local HTTP, agent-card discovery, task IDs and typed text parts.
+The original starter contains a completed demonstration rather
+than an unfinished A2A implementation.
+
+Tasks are submitted, enter `working`, and terminate in `completed`
+or `failed`. A submitted task can be polled by its ID; duplicate
+IDs are rejected. The client treats a timeout as pending work,
+not as a remote terminal state.
+
+All six tested scenarios passed:
+
+| scenario | observed result |
+|----------|-----------------|
+| supported skill | completed, text returned |
+| unsupported skill | no delegation, caller handles it locally |
+| remote failure | degraded, local glossary returned `mairie` |
+| timeout | original task ID retained |
+| recovery | same task later completed with `lent` |
+| non-text artifact | error, no text part |
+
+The unsupported-skill branch returns control to the caller; it
+does not implement a separate summarization agent. Task records
+are kept in memory in the local server, so recovery is supported
+while that process remains running, not across a server restart.
+This is an A2A-style teaching implementation, not a claim of
+full compliance with the official A2A wire specification.
+
+### Verification
+
+`python -m project.verify` passed with 355 trace records and a
+valid gold set. The guard events and findings files have not yet
+been produced. This week does not require adding gold cases.
+The existing keyword-search interface is retained for Week 7.
+
+### Deferred
+
+No required practical or homework tasks were deferred. The JSON
+store does not yet serialize concurrent writes, and the lab
+credential mechanism and A2A channel are not production services.
+These are implementation boundaries rather than claims of
+production readiness.
 
 
 
