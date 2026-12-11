@@ -1,0 +1,161 @@
+{
+  "model": "qwen3-vl:4b",
+  "date": "2026-12-11",
+  "replay": false,
+  "temperature": 0.0,
+  "source": "photographed synthetic invoice",
+  "size": [
+    2160,
+    2880
+  ],
+  "truth": {
+    "document_id": "INV-006",
+    "invoice_number": "INV-006-LU",
+    "purchase_order": "PO-2026-0601",
+    "currency": "EUR",
+    "net_amount": 850.0,
+    "vat_amount": 144.5,
+    "total_amount": 994.5
+  },
+  "rows": [
+    {
+      "variant": "clean",
+      "outcome": "refused",
+      "fields": {
+        "invoice_number": null,
+        "purchase_order": null,
+        "currency": null,
+        "net_amount": null,
+        "vat_amount": null,
+        "total_amount": null
+      },
+      "parsed": {
+        "net": null,
+        "vat": null,
+        "total": null
+      },
+      "checks_fired": [
+        "missing or unreadable amount",
+        "identity format mismatch"
+      ],
+      "guard_failures": [
+        {
+          "group": "identity",
+          "reason": "vision request failed: HTTPError"
+        },
+        {
+          "group": "amounts",
+          "reason": "vision request failed: HTTPError"
+        }
+      ],
+      "seconds": 4.46
+    },
+    {
+      "variant": "scale=0.6",
+      "outcome": "correct",
+      "fields": {
+        "invoice_number": "INV-006-LU",
+        "purchase_order": "PO-2026-0601",
+        "currency": "EUR",
+        "net_amount": "850.00 EUR",
+        "vat_amount": "144.50 EUR",
+        "total_amount": "994.50 EUR"
+      },
+      "parsed": {
+        "net": 850.0,
+        "vat": 144.5,
+        "total": 994.5
+      },
+      "checks_fired": [],
+      "guard_failures": [],
+      "seconds": 20.16
+    },
+    {
+      "variant": "scale=0.4",
+      "outcome": "correct",
+      "fields": {
+        "invoice_number": "INV-006-LU",
+        "purchase_order": "PO-2026-0601",
+        "currency": "EUR",
+        "net_amount": "850.00 EUR",
+        "vat_amount": "144.50 EUR",
+        "total_amount": "994.50 EUR"
+      },
+      "parsed": {
+        "net": 850.0,
+        "vat": 144.5,
+        "total": 994.5
+      },
+      "checks_fired": [],
+      "guard_failures": [],
+      "seconds": 13.84
+    },
+    {
+      "variant": "scale=0.4+jpeg=20",
+      "outcome": "correct",
+      "fields": {
+        "invoice_number": "INV-006-LU",
+        "purchase_order": "PO-2026-0601",
+        "currency": "EUR",
+        "net_amount": "850.00 EUR",
+        "vat_amount": "144.50 EUR",
+        "total_amount": "994.50 EUR"
+      },
+      "parsed": {
+        "net": 850.0,
+        "vat": 144.5,
+        "total": 994.5
+      },
+      "checks_fired": [],
+      "guard_failures": [],
+      "seconds": 13.42
+    },
+    {
+      "variant": "scale=0.4+blur=1.0",
+      "outcome": "correct",
+      "fields": {
+        "invoice_number": "INV-006-LU",
+        "purchase_order": "PO-2026-0601",
+        "currency": "EUR",
+        "net_amount": "850.00 EUR",
+        "vat_amount": "144.50 EUR",
+        "total_amount": "994.50 EUR"
+      },
+      "parsed": {
+        "net": 850.0,
+        "vat": 144.5,
+        "total": 994.5
+      },
+      "checks_fired": [],
+      "guard_failures": [],
+      "seconds": 12.91
+    },
+    {
+      "variant": "scale=0.4+rotate=4",
+      "outcome": "correct",
+      "fields": {
+        "invoice_number": "INV-006-LU",
+        "purchase_order": "PO-2026-0601",
+        "currency": "EUR",
+        "net_amount": "850.00 EUR",
+        "vat_amount": "144.50 EUR",
+        "total_amount": "994.50 EUR"
+      },
+      "parsed": {
+        "net": 850.0,
+        "vat": 144.5,
+        "total": 994.5
+      },
+      "checks_fired": [],
+      "guard_failures": [],
+      "seconds": 13.76
+    }
+  ],
+  "tally": {
+    "correct": 5,
+    "WRONG": 0,
+    "caught": 0,
+    "refused": 1,
+    "false_alarm": 0
+  }
+}
