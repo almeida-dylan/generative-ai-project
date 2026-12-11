@@ -501,6 +501,14 @@ def run_batch(cases, repeat: int = 1, week: int | None = None,
     traces = []
     for _ in range(repeat):
         for case in cases:
-            traces.append(handle(case.question, case_id=case.case_id,
+            # Week 10: an invoice gold case includes the input image path.
+            image = (case.expected.get("image")
+                     if case.week_added == 9 and isinstance(case.expected, dict)
+                     else None)
+            if image is not None:
+                image = repo_root() / image
+                if not image.is_file():
+                    raise FileNotFoundError(image)
+            traces.append(handle(case.question, case_id=case.case_id, image=image,
                                  week=week, unattended=True, path=path))
     return traces
