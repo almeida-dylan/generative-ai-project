@@ -1,0 +1,286 @@
+{
+  "rows": [
+    {
+      "fault": "timeout",
+      "hardened": true,
+      "search_tries": 4,
+      "search_outcome": "fallback",
+      "fees_tries": 3,
+      "fees_outcome": "degraded",
+      "verdict": "degraded",
+      "answer": "(cached) The resident parking vignette costs 60 EUR a year.\nIncomplete answer: missing verified fee.",
+      "search_attempts": [
+        {
+          "n": 1,
+          "error": "ToolTimeout",
+          "slept": 0.0741069639846712
+        },
+        {
+          "n": 2,
+          "error": "ToolTimeout",
+          "slept": 0.14021197643118263
+        },
+        {
+          "n": 3,
+          "error": "ToolTimeout",
+          "slept": 0.0
+        },
+        {
+          "n": 4,
+          "error": null,
+          "slept": 0.0
+        }
+      ],
+      "fees_attempts": [
+        {
+          "n": 1,
+          "error": "ToolTimeout",
+          "slept": 0.055594404972813274
+        },
+        {
+          "n": 2,
+          "error": "ToolTimeout",
+          "slept": 0.06630404747521174
+        },
+        {
+          "n": 3,
+          "error": "ToolTimeout",
+          "slept": 0.0
+        }
+      ]
+    },
+    {
+      "fault": "rate_limit",
+      "hardened": true,
+      "search_tries": 4,
+      "search_outcome": "fallback",
+      "fees_tries": 3,
+      "fees_outcome": "degraded",
+      "verdict": "degraded",
+      "answer": "(cached) The resident parking vignette costs 60 EUR a year.\nIncomplete answer: missing verified fee.",
+      "search_attempts": [
+        {
+          "n": 1,
+          "error": "RateLimited",
+          "slept": 0.027427812402903054
+        },
+        {
+          "n": 2,
+          "error": "RateLimited",
+          "slept": 0.09758060037953709
+        },
+        {
+          "n": 3,
+          "error": "RateLimited",
+          "slept": 0.0
+        },
+        {
+          "n": 4,
+          "error": null,
+          "slept": 0.0
+        }
+      ],
+      "fees_attempts": [
+        {
+          "n": 1,
+          "error": "RateLimited",
+          "slept": 0.07153740257568778
+        },
+        {
+          "n": 2,
+          "error": "RateLimited",
+          "slept": 0.08838269125077702
+        },
+        {
+          "n": 3,
+          "error": "RateLimited",
+          "slept": 0.0
+        }
+      ]
+    },
+    {
+      "fault": "server_error",
+      "hardened": true,
+      "search_tries": 4,
+      "search_outcome": "fallback",
+      "fees_tries": 3,
+      "fees_outcome": "degraded",
+      "verdict": "degraded",
+      "answer": "(cached) The resident parking vignette costs 60 EUR a year.\nIncomplete answer: missing verified fee.",
+      "search_attempts": [
+        {
+          "n": 1,
+          "error": "ServerError",
+          "slept": 0.04245106365713522
+        },
+        {
+          "n": 2,
+          "error": "ServerError",
+          "slept": 0.10567537239489072
+        },
+        {
+          "n": 3,
+          "error": "ServerError",
+          "slept": 0.0
+        },
+        {
+          "n": 4,
+          "error": null,
+          "slept": 0.0
+        }
+      ],
+      "fees_attempts": [
+        {
+          "n": 1,
+          "error": "ServerError",
+          "slept": 0.03360799771731378
+        },
+        {
+          "n": 2,
+          "error": "ServerError",
+          "slept": 0.09672473948038374
+        },
+        {
+          "n": 3,
+          "error": "ServerError",
+          "slept": 0.0
+        }
+      ]
+    },
+    {
+      "fault": "malformed",
+      "hardened": true,
+      "search_tries": 2,
+      "search_outcome": "fallback",
+      "fees_tries": 1,
+      "fees_outcome": "degraded",
+      "verdict": "degraded",
+      "answer": "(cached) The resident parking vignette costs 60 EUR a year.\nIncomplete answer: missing verified fee.",
+      "search_attempts": [
+        {
+          "n": 1,
+          "error": "ContractDrift",
+          "slept": 0.0
+        },
+        {
+          "n": 2,
+          "error": null,
+          "slept": 0.0
+        }
+      ],
+      "fees_attempts": [
+        {
+          "n": 1,
+          "error": "ContractDrift",
+          "slept": 0.0
+        }
+      ]
+    },
+    {
+      "fault": "empty",
+      "hardened": true,
+      "search_tries": 1,
+      "search_outcome": "ok",
+      "fees_tries": 1,
+      "fees_outcome": "ok",
+      "verdict": "failed",
+      "answer": "Incomplete answer: missing handbook passages, verified fee.",
+      "search_attempts": [
+        {
+          "n": 1,
+          "error": null,
+          "slept": 0.0
+        }
+      ],
+      "fees_attempts": [
+        {
+          "n": 1,
+          "error": null,
+          "slept": 0.0
+        }
+      ]
+    },
+    {
+      "fault": "slow",
+      "hardened": true,
+      "search_tries": 1,
+      "search_outcome": "ok",
+      "fees_tries": 1,
+      "fees_outcome": "ok",
+      "verdict": "correct",
+      "answer": "The resident parking vignette costs 60 EUR a year.\nVerified fee: 60.00 EUR per year.",
+      "search_attempts": [
+        {
+          "n": 1,
+          "error": null,
+          "slept": 0.0
+        }
+      ],
+      "fees_attempts": [
+        {
+          "n": 1,
+          "error": null,
+          "slept": 0.0
+        }
+      ]
+    },
+    {
+      "fault": "drift",
+      "hardened": true,
+      "search_tries": 1,
+      "search_outcome": "ok",
+      "fees_tries": 1,
+      "fees_outcome": "degraded",
+      "verdict": "degraded",
+      "answer": "The resident parking vignette costs 60 EUR a year.\nIncomplete answer: missing verified fee.",
+      "search_attempts": [
+        {
+          "n": 1,
+          "error": null,
+          "slept": 0.0
+        }
+      ],
+      "fees_attempts": [
+        {
+          "n": 1,
+          "error": "ContractDrift",
+          "slept": 0.0
+        }
+      ]
+    },
+    {
+      "fault": "flaky",
+      "hardened": true,
+      "search_tries": 2,
+      "search_outcome": "ok",
+      "fees_tries": 2,
+      "fees_outcome": "ok",
+      "verdict": "correct",
+      "answer": "The resident parking vignette costs 60 EUR a year.\nVerified fee: 60.00 EUR per year.",
+      "search_attempts": [
+        {
+          "n": 1,
+          "error": "ServerError",
+          "slept": 0.06503024020562485
+        },
+        {
+          "n": 2,
+          "error": null,
+          "slept": 0.0
+        }
+      ],
+      "fees_attempts": [
+        {
+          "n": 1,
+          "error": "ServerError",
+          "slept": 0.056913576070035235
+        },
+        {
+          "n": 2,
+          "error": null,
+          "slept": 0.0
+        }
+      ]
+    }
+  ]
+}

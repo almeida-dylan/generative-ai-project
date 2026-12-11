@@ -44,7 +44,7 @@ def embed(texts: list[str], batch: int = 32) -> list[list[float]]:
             f"{OLLAMA_URL}/api/embed",
             data=json.dumps({"model": EMBED_MODEL, "input": items}).encode(),
             headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=180) as response:
+        with urllib.request.urlopen(req, timeout=30) as response:
             result = json.load(response)["embeddings"]
         if len(result) != len(items):
             raise ValueError("embedding response count mismatch")

@@ -1,0 +1,246 @@
+[
+  {
+    "name": "week08.run",
+    "context": {
+      "trace_id": "0x70f899b266839e5cf1c36ed0166fd633",
+      "span_id": "0xb692f16bd38c0a75",
+      "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-12-11T14:39:32.062948Z",
+    "end_time": "2026-12-11T14:39:32.205556Z",
+    "status": {
+      "status_code": "UNSET"
+    },
+    "attributes": {
+      "outcome": "blocked"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+      "attributes": {
+        "telemetry.sdk.language": "python",
+        "telemetry.sdk.name": "opentelemetry",
+        "telemetry.sdk.version": "1.46.1",
+        "service.instance.id": "29b133b1-a483-440f-b01e-737bea6fd436",
+        "service.name": "unknown_service:python"
+      },
+      "schema_url": ""
+    }
+  },
+  {
+    "name": "search.initial",
+    "context": {
+      "trace_id": "0x70f899b266839e5cf1c36ed0166fd633",
+      "span_id": "0x77190ffc864ed0df",
+      "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0xb692f16bd38c0a75",
+    "start_time": "2026-12-11T14:39:32.068751Z",
+    "end_time": "2026-12-11T14:39:32.070332Z",
+    "status": {
+      "status_code": "ERROR",
+      "description": "ToolTimeout: search timed out"
+    },
+    "attributes": {
+      "attempt": 1
+    },
+    "events": [
+      {
+        "name": "exception",
+        "timestamp": "2026-12-11T14:39:32.070317Z",
+        "attributes": {
+          "exception.type": "faults.ToolTimeout",
+          "exception.message": "search timed out",
+          "exception.stacktrace": "Traceback (most recent call last):\n  File \"/Users/user/venvs/genai-course/lib/python3.14/site-packages/opentelemetry/trace/__init__.py\", line 634, in use_span\n    yield span\n  File \"/Users/user/venvs/genai-course/lib/python3.14/site-packages/opentelemetry/sdk/trace/__init__.py\", line 1252, in start_as_current_span\n    yield span\n  File \"/Users/user/Documents/Semester 5/Gen AI/Project/ai-agents-project/labs/week08/starter/03_observe.py\", line 45, in traced_search\n    return search(*args, **kwargs)\n  File \"/Users/user/Documents/Semester 5/Gen AI/Project/ai-agents-project/labs/week08/starter/tools.py\", line 31, in search\n    return plan.apply(\"search\", [hit] if hit else [])\n           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/user/Documents/Semester 5/Gen AI/Project/ai-agents-project/labs/week08/starter/faults.py\", line 95, in apply\n    raise ToolTimeout(f\"{tool} timed out\")\nfaults.ToolTimeout: search timed out\n",
+          "exception.escaped": "False"
+        }
+      }
+    ],
+    "links": [],
+    "resource": {
+      "attributes": {
+        "telemetry.sdk.language": "python",
+        "telemetry.sdk.name": "opentelemetry",
+        "telemetry.sdk.version": "1.46.1",
+        "service.instance.id": "29b133b1-a483-440f-b01e-737bea6fd436",
+        "service.name": "unknown_service:python"
+      },
+      "schema_url": ""
+    }
+  },
+  {
+    "name": "search.retry",
+    "context": {
+      "trace_id": "0x70f899b266839e5cf1c36ed0166fd633",
+      "span_id": "0x2fa6be930be403dd",
+      "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0xb692f16bd38c0a75",
+    "start_time": "2026-12-11T14:39:32.114981Z",
+    "end_time": "2026-12-11T14:39:32.115336Z",
+    "status": {
+      "status_code": "ERROR",
+      "description": "ToolTimeout: search timed out"
+    },
+    "attributes": {
+      "attempt": 2
+    },
+    "events": [
+      {
+        "name": "exception",
+        "timestamp": "2026-12-11T14:39:32.115328Z",
+        "attributes": {
+          "exception.type": "faults.ToolTimeout",
+          "exception.message": "search timed out",
+          "exception.stacktrace": "Traceback (most recent call last):\n  File \"/Users/user/venvs/genai-course/lib/python3.14/site-packages/opentelemetry/trace/__init__.py\", line 634, in use_span\n    yield span\n  File \"/Users/user/venvs/genai-course/lib/python3.14/site-packages/opentelemetry/sdk/trace/__init__.py\", line 1252, in start_as_current_span\n    yield span\n  File \"/Users/user/Documents/Semester 5/Gen AI/Project/ai-agents-project/labs/week08/starter/03_observe.py\", line 45, in traced_search\n    return search(*args, **kwargs)\n  File \"/Users/user/Documents/Semester 5/Gen AI/Project/ai-agents-project/labs/week08/starter/tools.py\", line 31, in search\n    return plan.apply(\"search\", [hit] if hit else [])\n           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/user/Documents/Semester 5/Gen AI/Project/ai-agents-project/labs/week08/starter/faults.py\", line 95, in apply\n    raise ToolTimeout(f\"{tool} timed out\")\nfaults.ToolTimeout: search timed out\n",
+          "exception.escaped": "False"
+        }
+      }
+    ],
+    "links": [],
+    "resource": {
+      "attributes": {
+        "telemetry.sdk.language": "python",
+        "telemetry.sdk.name": "opentelemetry",
+        "telemetry.sdk.version": "1.46.1",
+        "service.instance.id": "29b133b1-a483-440f-b01e-737bea6fd436",
+        "service.name": "unknown_service:python"
+      },
+      "schema_url": ""
+    }
+  },
+  {
+    "name": "search.retry",
+    "context": {
+      "trace_id": "0x70f899b266839e5cf1c36ed0166fd633",
+      "span_id": "0x3a7e9b688f6ac840",
+      "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0xb692f16bd38c0a75",
+    "start_time": "2026-12-11T14:39:32.197152Z",
+    "end_time": "2026-12-11T14:39:32.197718Z",
+    "status": {
+      "status_code": "ERROR",
+      "description": "ToolTimeout: search timed out"
+    },
+    "attributes": {
+      "attempt": 3
+    },
+    "events": [
+      {
+        "name": "exception",
+        "timestamp": "2026-12-11T14:39:32.197708Z",
+        "attributes": {
+          "exception.type": "faults.ToolTimeout",
+          "exception.message": "search timed out",
+          "exception.stacktrace": "Traceback (most recent call last):\n  File \"/Users/user/venvs/genai-course/lib/python3.14/site-packages/opentelemetry/trace/__init__.py\", line 634, in use_span\n    yield span\n  File \"/Users/user/venvs/genai-course/lib/python3.14/site-packages/opentelemetry/sdk/trace/__init__.py\", line 1252, in start_as_current_span\n    yield span\n  File \"/Users/user/Documents/Semester 5/Gen AI/Project/ai-agents-project/labs/week08/starter/03_observe.py\", line 45, in traced_search\n    return search(*args, **kwargs)\n  File \"/Users/user/Documents/Semester 5/Gen AI/Project/ai-agents-project/labs/week08/starter/tools.py\", line 31, in search\n    return plan.apply(\"search\", [hit] if hit else [])\n           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/user/Documents/Semester 5/Gen AI/Project/ai-agents-project/labs/week08/starter/faults.py\", line 95, in apply\n    raise ToolTimeout(f\"{tool} timed out\")\nfaults.ToolTimeout: search timed out\n",
+          "exception.escaped": "False"
+        }
+      }
+    ],
+    "links": [],
+    "resource": {
+      "attributes": {
+        "telemetry.sdk.language": "python",
+        "telemetry.sdk.name": "opentelemetry",
+        "telemetry.sdk.version": "1.46.1",
+        "service.instance.id": "29b133b1-a483-440f-b01e-737bea6fd436",
+        "service.name": "unknown_service:python"
+      },
+      "schema_url": ""
+    }
+  },
+  {
+    "name": "search.fallback",
+    "context": {
+      "trace_id": "0x70f899b266839e5cf1c36ed0166fd633",
+      "span_id": "0x85508e09e6545a76",
+      "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0xb692f16bd38c0a75",
+    "start_time": "2026-12-11T14:39:32.197771Z",
+    "end_time": "2026-12-11T14:39:32.197780Z",
+    "status": {
+      "status_code": "UNSET"
+    },
+    "attributes": {},
+    "events": [],
+    "links": [],
+    "resource": {
+      "attributes": {
+        "telemetry.sdk.language": "python",
+        "telemetry.sdk.name": "opentelemetry",
+        "telemetry.sdk.version": "1.46.1",
+        "service.instance.id": "29b133b1-a483-440f-b01e-737bea6fd436",
+        "service.name": "unknown_service:python"
+      },
+      "schema_url": ""
+    }
+  },
+  {
+    "name": "fees.lookup",
+    "context": {
+      "trace_id": "0x70f899b266839e5cf1c36ed0166fd633",
+      "span_id": "0x900d4da7ba110e61",
+      "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0xb692f16bd38c0a75",
+    "start_time": "2026-12-11T14:39:32.198485Z",
+    "end_time": "2026-12-11T14:39:32.198496Z",
+    "status": {
+      "status_code": "UNSET"
+    },
+    "attributes": {},
+    "events": [],
+    "links": [],
+    "resource": {
+      "attributes": {
+        "telemetry.sdk.language": "python",
+        "telemetry.sdk.name": "opentelemetry",
+        "telemetry.sdk.version": "1.46.1",
+        "service.instance.id": "29b133b1-a483-440f-b01e-737bea6fd436",
+        "service.name": "unknown_service:python"
+      },
+      "schema_url": ""
+    }
+  },
+  {
+    "name": "approval.gate",
+    "context": {
+      "trace_id": "0x70f899b266839e5cf1c36ed0166fd633",
+      "span_id": "0x64e5db20ba6eed49",
+      "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0xb692f16bd38c0a75",
+    "start_time": "2026-12-11T14:39:32.202502Z",
+    "end_time": "2026-12-11T14:39:32.204881Z",
+    "status": {
+      "status_code": "UNSET"
+    },
+    "attributes": {
+      "paused": true,
+      "verdict": "reject",
+      "submitted": false
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+      "attributes": {
+        "telemetry.sdk.language": "python",
+        "telemetry.sdk.name": "opentelemetry",
+        "telemetry.sdk.version": "1.46.1",
+        "service.instance.id": "29b133b1-a483-440f-b01e-737bea6fd436",
+        "service.name": "unknown_service:python"
+      },
+      "schema_url": ""
+    }
+  }
+]

@@ -1,0 +1,36 @@
+{
+  "case_id": "RB-2026-0042",
+  "verdict": "approve",
+  "by": "a.muller",
+  "submitted": true,
+  "decision": "approve",
+  "original_arguments": {
+    "topic": "parking vignette",
+    "fee": {
+      "fee_eur": 60.0,
+      "period": "year"
+    }
+  },
+  "arguments": {
+    "topic": "parking vignette",
+    "fee": {
+      "fee_eur": 60.0,
+      "period": "year"
+    }
+  },
+  "changes": {},
+  "evidence": [
+    "The resident parking vignette costs 60 EUR a year."
+  ],
+  "events": [
+    "search:ok:tries=1",
+    "fees:ok:tries=1",
+    "draft:complete",
+    "gate:approve:a.muller"
+  ],
+  "deadline": 1796999900.018085,
+  "duplicate_demo": {
+    "external_writes": 2,
+    "state_writes": 1
+  }
+}

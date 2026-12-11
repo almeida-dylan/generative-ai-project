@@ -2125,6 +2125,156 @@ Copy this into your `DECISIONS.md` and fill it in.
 ---
 
 
+## Week 8
+
+**Run conditions.** fault seed: 42 | attempts: 3 | base delay: 0.05s |
+max elapsed: 3s | LangGraph 1.3.2 | date: 2026-12-11
+
+### 1. Which errors are retryable
+
+Retryable: timeout, rate limit and server error. These are potentially
+temporary failures, so another attempt may succeed.
+
+Deliberately NOT retryable: contract drift, because the call succeeded
+but the response no longer matches the expected contract. Retrying
+would return the same incompatible response without solving the problem.
+
+The retry ladder uses exponential backoff with jitter and allows three
+primary attempts, including the initial call. A separate fallback may
+follow if the elapsed-time budget permits it.
+
+Search falls back to a cached keyword result. Fee lookup degrades
+without inventing a verified fee. Malformed responses are also rejected
+by validation rather than retried.
+
+The elapsed-time budget prevents further attempts and delays once it
+is exhausted, but cannot interrupt an already running synchronous call.
+
+### 2. The fault matrix
+
+|          | correct | WRONG | degraded | failed |
+|----------|---------|-------|----------|--------|
+| baseline | 1       | 0     | 2        | 5      |
+| hardened | 2       | 0     | 5        | 1      |
+
+What hardening actually bought:
+
+Outright failures decreased from five to one, while degraded answers
+increased from two to five. No confidently wrong answers were recorded
+in either run.
+
+Timeout, rate limit and server error triggered three primary attempts
+followed by the search fallback. The fee lookup degraded after its
+third attempt.
+
+The flaky fault recovered after two attempts and produced an additional
+correct answer. Contract drift was caught by validation, with only one
+attempt at the fee lookup.
+
+The main benefit was therefore graceful degradation rather than an
+increase in fully correct answers.
+
+### 3. The empty result
+
+An empty result is not an error. My pipeline treats it as missing
+information, because a successful call does not guarantee that the
+requested information exists.
+
+The answer explicitly names the missing handbook passages or verified
+fee instead of inventing information or retrying a valid empty result.
+
+When both sources are empty, the matrix records the case as failed.
+This is preferable to presenting an unsupported answer as correct.
+
+### 4. The gate
+
+Gated step: case submission. The others are not gated because search,
+fee lookup and draft preparation do not submit anything externally.
+
+An unanswered approval after the timeout: automatic rejection.
+That protects the resident and the commune from an unapproved action.
+
+The normal deadline is 300 seconds. A two-second test deadline was
+used to demonstrate that an unanswered approval is rejected.
+
+The approval payload carries the action, case ID, exact arguments,
+source evidence and missing information. It deliberately does not
+carry a model-generated summary or justification of the action.
+
+The gate was tested across separate processes using a persistent
+SQLite checkpoint.
+
+| Decision | Submitted | Fee |
+|----------|-----------|-----|
+| approve  | yes       | 60  |
+| reject   | no        | 60  |
+| edit     | yes       | 55  |
+| timeout  | no        | 60  |
+
+All four paths behaved as intended. The decision records preserve
+the verdict, identity, original arguments and final arguments.
+
+The submissions in this exercise are simulated.
+
+### 5. The duplicate the state does not show
+
+I put a side effect above the interrupt. It executed twice. The
+recorded state showed it once.
+
+The interrupted node starts again from its first line when resumed.
+The first execution does not return its state update, but its external
+side effect has already happened.
+
+Anything above the interrupt must therefore be read-only. Actions
+such as writing a case or sending an email must happen only after
+the approval has been received.
+
+The deliberately unsafe write exists only in the isolated duplicate
+demonstration, not in the normal approval path.
+
+### Homework and application integration
+
+The OpenTelemetry demonstration produced one trace containing the
+initial failed search, two retries, a successful fallback, the fee
+lookup and the rejected approval gate.
+
+The trace was exported to artifacts/week08_otel_trace.json.
+
+The fault harness cannot reproduce all real dependency failures,
+such as concurrent outages, changing network conditions or
+correlated failures across services.
+
+The recovery policies and approval gate were integrated into app/.
+The integrated application uses longer elapsed-time budgets to
+accommodate retrieval cold starts and live model calls.
+
+Retrieval, routing, extraction and specialist calls allow three
+primary attempts with a 60-second retry budget. The agent loop
+allows two attempts with a 120-second retry budget.
+
+The interactive request test completed a simulated submission
+after approval. The unattended request test returned blocked
+without waiting for human input.
+
+The full unattended batch completed all 58 gold-set cases:
+
+- 46 reported outcome ok.
+- 12 reported outcome blocked.
+- 58 traces were appended.
+
+These are execution outcomes, not measurements of answer correctness.
+
+All eight application stages from weeks 2 to 8 are now built,
+including the deliberate week 5 pass-throughs. Vision and checks
+remain as week 9 stubs.
+
+Artifact verification passed with 437 trace records and a valid
+gold set of 58 cases.
+
+### Deferred
+
+No required practical or homework tasks deferred.
+
 
 
 

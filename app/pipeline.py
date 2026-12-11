@@ -57,10 +57,48 @@ AGENT_ROUTES = ("info",)
 
 # One policy per step, chosen in advance by consequence. The stub retry
 # module ignores them; week 8's honors them.
-SEARCH_POLICY = retry.StepPolicy(attempts=3, max_elapsed=3.0,
+SEARCH_POLICY = retry.StepPolicy(attempts=3, max_elapsed=60.0,
                                  on_exhausted="degrade")
-AGENT_POLICY = retry.StepPolicy(attempts=2, max_elapsed=60.0,
+AGENT_POLICY = retry.StepPolicy(attempts=2, max_elapsed=120.0,
                                 on_exhausted="degrade")
+ROUTE_POLICY = retry.StepPolicy(attempts=3, max_elapsed=60.0)
+EXTRACT_POLICY = retry.StepPolicy(attempts=3, max_elapsed=60.0)
+SPECIALIST_POLICY = retry.StepPolicy(attempts=3, max_elapsed=60.0)
+
+
+def _validate_passages(value):
+    if not isinstance(value, list) or any(not isinstance(v, str) or not v.strip() for v in value):
+        raise retry.ContractDrift("Expected a list of passages")
+
+
+def _keyword_fallback(subject, text, k=3):
+    # Public corpus only; never widen the private subject boundary.
+    from .chunking import load_chunks
+    from .retrieval import keyword_search
+    chunks = load_chunks(size=memory.CHUNK_SIZE, overlap=memory.OVERLAP)
+    return [f"[{c.section_key}]\n{c.text}" for c in keyword_search(chunks, text, k=k)]
+
+
+def _valid_pair(value):
+    if not isinstance(value, tuple) or len(value) != 2 or not isinstance(value[1], dict):
+        raise retry.ContractDrift("Invalid model result")
+
+
+def _valid_text_pair(value):
+    _valid_pair(value)
+    if not isinstance(value[0], str) or not value[0].strip():
+        raise retry.ContractDrift("Empty or invalid answer")
+
+
+def _valid_agent(value):
+    if not isinstance(value, agent.Run) or not isinstance(value.answer, str) or not value.answer.strip():
+        raise retry.ContractDrift("Empty or invalid agent result")
+
+
+def _record_recovery(span, result):
+    span.detail(tries=result.tries, outcome=result.outcome,
+                attempts=[{"n": a.n, "error": a.error, "slept": a.slept}
+                          for a in result.attempts])
 
 
 @dataclass
@@ -137,7 +175,7 @@ class _LazyClient:
     def __getattr__(self, name: str) -> Any:
         if self._real is None:
             from project.models import client_for
-            self._real = client_for()
+            self._real = client_for().with_options(max_retries=0, timeout=30.0)
         return getattr(self._real, name)
 
 
@@ -193,11 +231,15 @@ def _recall(run: _Run, subject: str, text: str) -> list[str]:
         _mark(s, memory.MemoryStore.search, 6)
         store = memory.MemoryStore.load(repo_root() / memory.DEFAULT_PATH)
         res = retry.call_with_policy(store.search, subject, text, k=3,
-                                     policy=SEARCH_POLICY)
+                                     policy=SEARCH_POLICY, fallback=_keyword_fallback,
+                                     validate=_validate_passages)
         facts = [str(f) for f in (res.value or [])] if res.ok else []
-        s.detail(hits=len(facts), tries=res.tries, outcome=res.outcome)
-        if not res.ok:
-            run.missing.append("memory")
+        s.detail(hits=len(facts))
+        _record_recovery(s, res)
+        if not facts:
+            run.missing.append("memory passages")
+        elif res.used_fallback:
+            run.missing.append("dense retrieval (keyword fallback used)")
     return facts
 
 
@@ -216,7 +258,11 @@ def _submit(run: _Run, text: str, facts: list[str]) -> tuple[str, Outcome]:
     with run.rec.step("model", "extractor.extract") as s:
         if not _mark(s, extractor.extract, 2):
             run.models.add(_model_of(extractor.extract, SMALL.name))
-        record, meta = extractor.extract(run.client, extractor.SYSTEM, text)
+        res = retry.call_with_policy(extractor.extract, run.client,
+                                     extractor.SYSTEM, text, policy=EXTRACT_POLICY,
+                                     validate=_valid_pair)
+        _record_recovery(s, res)
+        record, meta = res.value if res.ok else (None, {"error": res.outcome})
         s.tokens(meta.get("prompt_tokens"), meta.get("completion_tokens"))
         s.detail(valid=record is not None, error=meta.get("error"))
     if record is None:
@@ -232,7 +278,7 @@ def _submit(run: _Run, text: str, facts: list[str]) -> tuple[str, Outcome]:
     if verdict in ("approve", "edit"):
         if verdict == "edit":
             arguments = decision.get("arguments") or arguments
-        return (f"Logged a {arguments.get('category')} request, urgency "
+        return (f"Simulated submission: logged a {arguments.get('category')} request, urgency "
                 f"{arguments.get('urgency')}."), "ok"
     return (f"Not submitted: the approval gate answered {verdict} "
             f"({decision.get('by')})."), "blocked"
@@ -261,9 +307,9 @@ def _answer(run: _Run, text: str, facts: list[str]) -> tuple[str, Outcome]:
         if not agent_stub:
             run.models.add(_model_of(agent.run_task, LARGE.name))
         res = retry.call_with_policy(agent.run_task, run.client, task,
-                                     policy=AGENT_POLICY)
+                                     policy=AGENT_POLICY, validate=_valid_agent)
         result = res.value
-        s.detail(tries=res.tries, outcome=res.outcome)
+        _record_recovery(s, res)
         failed = [a.error for a in res.attempts if a.error]
         if failed:
             run.notes["call_failures"] = len(failed)
@@ -297,8 +343,14 @@ def _specialist(run: _Run, route: str, text: str) -> tuple[str, Outcome]:
         stubbed = _mark(s, router.respond, 3)
         if not stubbed:
             run.models.add(_model_of(router.respond, SMALL.name))
-        answer, meta = router.respond(run.client,
-                                      routes.SPECIALISTS.get(route, ""), text)
+        res = retry.call_with_policy(router.respond, run.client,
+                                      routes.SPECIALISTS.get(route, ""), text,
+                                      policy=SPECIALIST_POLICY, validate=_valid_text_pair)
+        _record_recovery(s, res)
+        if not res.ok:
+            run.missing.append("specialist answer")
+            return f"I could not answer this right now. {HELP_DESK}", "degraded"
+        answer, meta = res.value
         s.tokens(meta.get("prompt_tokens"), meta.get("completion_tokens"))
     return answer, "refused" if stubbed else "ok"
 
@@ -321,7 +373,12 @@ def _text(run: _Run, text: str, subject: str,
     with run.rec.step("model", "router.classify") as s:
         if not _mark(s, router.classify, 3):
             run.models.add(_model_of(router.classify, SMALL.name))
-        decision, meta = router.classify(run.client, text)
+        res = retry.call_with_policy(router.classify, run.client, text,
+                                     policy=ROUTE_POLICY, validate=_valid_pair)
+        _record_recovery(s, res)
+        decision, meta = res.value if res.ok else (None, {})
+        if not res.ok:
+            run.missing.append("route classification")
         s.tokens(meta.get("prompt_tokens"), meta.get("completion_tokens"))
     with run.rec.step("check", "router.apply_policy") as s:
         _mark(s, router.apply_policy, 3)
@@ -420,6 +477,10 @@ def handle(text: str, *, case_id: str | None = None,
         output, outcome = None, "error"
         run.notes["error"] = f"{type(exc).__name__}: {exc}"[:300]
 
+    if run.missing and output is not None:
+        output += "\nIncomplete information: " + ", ".join(sorted(set(run.missing))) + "."
+        if outcome == "ok":
+            outcome = "degraded"
     rec.conditions.model = "+".join(sorted(run.models)) or "none"
     if run.missing:
         run.notes["missing"] = sorted(set(run.missing))
