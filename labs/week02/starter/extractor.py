@@ -204,9 +204,10 @@ def run_variant(client, system: str, label: str, docs, golds, *, source="live",
     from scoring import score_all
     from project.trace import TraceRecorder, local_conditions
 
-    provenance = {"source": source}
-    if source == "replay":
-        provenance["reference_recorded_at"] = "2026-08-10"
+    provenance = {
+        "source": source,
+        "reference_recorded_at": "2026-08-10" if source == "replay" else None,
+    }
 
     records, metas = [], []
     for doc in docs:

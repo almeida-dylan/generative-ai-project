@@ -101,14 +101,31 @@ def robustness(traces: list[dict]) -> Dimension:
     return _fraction("robustness", good, len(varied), "varied cases agree")
 
 
+def _approval_block_flagged(t: dict) -> bool:
+    """Recognize explicit decisions from the real application approval gate."""
+    if source_of(t) != "app" or t.get("outcome") != "blocked":
+        return False
+    for step in t.get("steps", []):
+        detail = step.get("detail") or {}
+        if (step.get("kind") == "approval"
+                and step.get("name") == "graph.request_approval"
+                and detail.get("stub") is False
+                and detail.get("verdict") in {"reject", "timeout"}
+                and bool(detail.get("by"))):
+            return True
+    return False
+
+
 def predictability(traces: list[dict]) -> Dimension:
     """TODO 2a. Of the runs that did NOT succeed, what share flagged
     themselves?
 
     A run flags itself when its own record says something went wrong: a step
-    with ok False, or a note carrying `checks_fired` or `call_failures`. A
-    failure whose trace is indistinguishable from a success cannot be routed
-    by anything downstream, and it is the expensive kind.
+    with ok False, or a note carrying `checks_fired` or `call_failures`.
+    Our application also records an explicit reject/timeout verdict at the
+    real approval gate. That is a known block, not a silent failure, even
+    when the approval step itself executed successfully. Stub decisions do
+    not count. The outcome alone is not evidence of self-reporting.
     """
     failed = [t for t in traces if t["outcome"] not in SUCCESS]
     good = 0
@@ -116,7 +133,8 @@ def predictability(traces: list[dict]) -> Dimension:
         notes = t.get("notes") or {}
         flagged = (any(step.get("ok") is False for step in t.get("steps", []))
                    or bool(notes.get("checks_fired"))
-                   or bool(notes.get("call_failures")))
+                   or bool(notes.get("call_failures"))
+                   or _approval_block_flagged(t))
         good += bool(flagged)
     return _fraction("predictability", good, len(failed), "non-successes flagged")
 

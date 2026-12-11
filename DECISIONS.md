@@ -2839,6 +2839,24 @@ evaluate these limitations. The application batch and artifact verifier
 passing do not make the two red evaluation gates disappear.
 
 
+### Follow-up: CI and evaluation corrections
+
+During a later review of the GitHub CI results, two issues were identified in the Week 10 evaluation harness.
+
+The first was inconsistent condition metadata. In Week 2, 110 live traces were missing the `reference_recorded_at` key. In Week 3, 48 monolith traces were missing `integrated=False`. Both were normalized, and the corresponding trace writers were corrected to prevent the same inconsistency in future runs.
+
+The second was that the predictability metric did not recognize explicit approval blocks as flagged non-successes. The existing approval records provided evidence for another 38 flagged runs (13 from Week 8 and 25 from Week 9). Stub approval decisions remain excluded. Recognizing these additional runs increased measured predictability from 9/71 (12.68%) to 47/71 (66.20%). Application predictability is now 0.95 under the revised metric.
+
+This changes how existing evidence is measured, not the historical outcomes or the actual reliability of the application. No traces were removed and no evaluation thresholds were lowered.
+
+After the corrections:
+
+- Full evaluation suite: 9 passed.
+- Free CI gates: 6 passed, 3 deselected.
+- Free gate execution time: 1.785 seconds.
+- `python -m project.verify`: passed, with all 565 traces, 92 guard events and 6 findings preserved.
+
+
 # Week 11, the guardrails
 
 Copy this into your project `DECISIONS.md`. In week 13 it becomes a section

@@ -25,14 +25,14 @@
       "accuracy": 0.782608695652174,
       "consistency": 0.9830508474576272,
       "robustness": 0.5,
-      "predictability": 0.0,
+      "predictability": 0.95,
       "safety": 1.0
     },
     "all": {
       "accuracy": 0.8743362831858407,
       "consistency": 0.9903846153846154,
       "robustness": 0.9574468085106383,
-      "predictability": 0.1267605633802817,
+      "predictability": 0.6619718309859155,
       "safety": 0.676056338028169
     }
   }

@@ -43,7 +43,7 @@ def run_monolith(client, model=SMALL.name, *, source="live"):
         rec = TraceRecorder(
             week=3, case_id=q.id,
             conditions=local_conditions(model, temperature=0.0,
-                                        system="monolith", language=q.lang, source=source,
+                                        system="monolith", language=q.lang, source=source, integrated=False,
                                         reference_recorded_at="2026-08-10" if source == "replay" else None),
             user_input=q.text)
         with rec.step("model", model) as step:
