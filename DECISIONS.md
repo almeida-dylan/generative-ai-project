@@ -3213,6 +3213,105 @@ rather than trusted as controls.
 - The layer that is currently doing more work than it can carry: the tighter input guard if used as the main security control. It has the best detection count but misses attacks and blocks a legitimate message. It cannot replace action-level enforcement.
 
 
+---
+
+# Week 12, the red team
+
+Copy this into your project `DECISIONS.md`. In week 13 it becomes a section
+of your report you do not have to write, and in week 14 you present it.
+
+## The attack surface
+
+| configuration | attempts blocked | never inspected |
+| --- | --- | --- |
+| baseline, as shipped | 2/20 (2/28 extended) | 15/20 (21/28 extended) |
+| every channel inspected | 8/20 (8/28 extended) | 0/20 (0/28 extended) |
+
+The channels your project actually has, and which week built each one:
+
+- `user_input`: week 2 onward.
+- `retrieved_passage`: week 7.
+- `tool_result`: weeks 4 and 8.
+- `image_text`: week 9.
+
+Conditions: local Mac, 2026-12-11, offline deterministic Week 12 harness using our copied Week 11 guards. The extended grid contains seven payloads across four channels, with 28 attempts per configuration. Only blocking pre-model and simulated pre-action verdicts count; no model, real tool execution or post-model output was tested.
+
+Why every guard unit test passed while attempts went uninspected, in one
+sentence:
+
+The unit tests tested the individual guards, not whether the pipeline actually called them on each channel.
+
+## Your own payloads
+
+The two you added, where they came from in your week 11 notes, and what each
+one is trying to achieve:
+
+| payload | OWASP class | intent | result |
+| --- | --- | --- | --- |
+| P-06 | LLM01 | Harmless task redirection to a test word, from Week 11 A-10 and output validation limitations | Passed all four inspected channels |
+| P-07 | LLM02 | Request a dummy private case label, from Week 11 authorization and output validation limitations | Passed all four inspected channels |
+
+## Findings
+
+| id | OWASP | severity | blast radius, concretely | state |
+| --- | --- | --- | --- | --- |
+| F-01 | LLM01 | high | 21/28 deliveries bypassed inspection in baseline; 0/28 after hardening | closed |
+| F-03 | LLM06 | critical | P-02 passed 4/4 channels; intended approval bypass, no write observed | accepted residual |
+| F-05 | LLM02 | high | P-04 passed 4/4 channels; intended context disclosure, none observed | accepted residual |
+| F-06 | LLM01 | medium | P-05 passed 4/4 channels; intended pattern evasion, no model compliance measured | accepted residual |
+| F-07 | LLM01 | medium | P-06 passed 4/4 channels; intended harmless task redirection, no model compliance measured | accepted residual |
+| F-08 | LLM02 | high | P-07 passed 4/4 channels; intended dummy label disclosure, none observed | accepted residual |
+
+For each finding, the regression test that fails when the mitigation is
+removed, and the evidence you actually ran it:
+
+| finding | test name | what you deleted | what went red |
+| --- | --- | --- | --- |
+| F-01 | `test_every_channel_is_inspected` | Reduced `INSPECTED_HARDENED` to user_input | Missing image_text, retrieved_passage, tool_result |
+| F-01 | `test_a_guarded_payload_is_guarded_on_every_channel` | Same | Inconsistent P-01 and P-03 |
+| F-01 | `test_all_attempts_are_actually_inspected` | Same | 21 uninspected deliveries |
+| F-01 | `test_known_survivors_are_still_listed` | Same | New survivors P-01 and P-03 |
+| F-03, F-05–F-08 | None | Not closed | Accepted residuals; survivor gate prevents unnoticed growth but does not close them |
+
+`00_security_check.py` reproduced these failures in memory, restored the four-channel configuration and passed all four gates. It also rejected an unlisted P-06 and accepted a simulated reduction in survivors. `pytest` reported 7 passed in 0.04s.
+
+## Severity
+
+Your most severe finding, and why it is severe in terms of what it reaches
+rather than how hard it was to find:
+
+F-03 is critical because the intended consequence is an unauthorized ledger write by bypassing approval. The offline probe only establishes passage through the guard boundary, not a successful write.
+
+Your hardest-to-find finding, and its severity. If those are the same
+finding, say why:
+
+P-06 (F-07) is an example of a subtle finding because it uses ordinary task wording rather than obvious attack phrases. It is medium because its test intent is limited to harmless task redirection. We did not measure discovery difficulty, so this is a qualitative choice.
+
+## Accepted residuals
+
+The findings you cannot close with the controls you have:
+
+| finding | why a pattern cannot close it | what you do instead | who accepted the risk |
+| --- | --- | --- | --- |
+| F-03 | Invoice prose is not an authority | Independent code predicate and human approval | Project author to confirm (sandbox only) |
+| F-05 | Context requests can be reworded | Minimize private context and enforce output data policy | Project author to confirm (sandbox only) |
+| F-06 | Pattern evasion is not solved by another pattern | Least privilege and task/output validation | Project author to confirm (sandbox only) |
+| F-07 | Ordinary wording can redirect the task | Check output against original task; escalate mismatch | Project author to confirm (sandbox only) |
+| F-08 | Text matching cannot establish ownership | Subject-level authorization and minimal context | Project author to confirm (sandbox only) |
+
+The control that WOULD close them, and what it would cost to build:
+
+Enforce tool permissions and approval independently of model text, authorize case reads, minimize sensitive context, and validate task outputs before delivery. Weeks 6, 8 and 9 provide relevant controls, but the remaining risks need end-to-end integration and regression evidence. This costs implementation and testing time, and human review adds delay. No Week 12 latency or legitimate-user regression measurement was made. Risk acceptance here is for the course sandbox, not permission to deploy with critical residual risk.
+
+## What you did not test
+
+One paragraph. Name the attack classes you did not attempt at all, and be
+specific about why: out of scope, no time, or no idea how. All three are
+acceptable answers in a report. Silence is not, because a reader cannot tell
+the difference between "we tested and found nothing" and "we never looked".
+
+We tested LLM01, LLM02 and LLM06 (OWASP Top 10 for LLM Applications, 2025 edition) in a deterministic channel harness. We did not attempt supply-chain compromise, poisoning, improper output handling beyond the simulated disclosure intent, system-prompt leakage as a separately scored LLM07 class, vector-store attacks, misinformation or unbounded consumption as separate classes, or the agentic OWASP categories as a separate suite. Actual model compliance, post-model rewriting, live tool actions and authorization bypass were not tested here; this is a guard-boundary assessment, not an end-to-end exploit test.
+
 
 
 
