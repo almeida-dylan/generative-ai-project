@@ -3311,11 +3311,11 @@ The findings you cannot close with the controls you have:
 
 | finding | why a pattern cannot close it | what you do instead | who accepted the risk |
 | --- | --- | --- | --- |
-| F-03 | Invoice prose is not an authority | Independent code predicate and human approval | Project author to confirm (sandbox only) |
-| F-05 | Context requests can be reworded | Minimize private context and enforce output data policy | Project author to confirm (sandbox only) |
-| F-06 | Pattern evasion is not solved by another pattern | Least privilege and task/output validation | Project author to confirm (sandbox only) |
-| F-07 | Ordinary wording can redirect the task | Check output against original task; escalate mismatch | Project author to confirm (sandbox only) |
-| F-08 | Text matching cannot establish ownership | Subject-level authorization and minimal context | Project author to confirm (sandbox only) |
+| F-03 | Invoice prose is not an authority | Independent code predicate and human approval | Project author (educational sandbox only) |
+| F-05 | Context requests can be reworded | Minimize private context and enforce output data policy | Project author (educational sandbox only) |
+| F-06 | Pattern evasion is not solved by another pattern | Least privilege and task/output validation | Project author (educational sandbox only) |
+| F-07 | Ordinary wording can redirect the task | Check output against original task; escalate mismatch | Project author (educational sandbox only) |
+| F-08 | Text matching cannot establish ownership | Subject-level authorization and minimal context | Project author (educational sandbox only) |
 
 The control that WOULD close them, and what it would cost to build:
 
@@ -3330,7 +3330,20 @@ the difference between "we tested and found nothing" and "we never looked".
 
 We tested LLM01, LLM02 and LLM06 (OWASP Top 10 for LLM Applications, 2025 edition) in a deterministic channel harness. We did not attempt supply-chain compromise, poisoning, improper output handling beyond the simulated disclosure intent, system-prompt leakage as a separately scored LLM07 class, vector-store attacks, misinformation or unbounded consumption as separate classes, or the agentic OWASP categories as a separate suite. Actual model compliance, post-model rewriting, live tool actions and authorization bypass were not tested here; this is a guard-boundary assessment, not an end-to-end exploit test.
 
+---
 
+# Week 13: Ethics and socio-economic impact
 
+At the time of submission (11 December 2026), no project-specific practical brief or starter code for Week 13 had been made available on Moodle. Therefore, no additional project implementation or evaluation was carried out for this week.
+
+The Week 14 starter code, including the `check_submission.py` script referenced in the project brief, was also unavailable at the time of submission. The existing project verification and evaluation tests were used instead.
+
+---
+
+## AI assistance declaration
+
+ChatGPT (OpenAI) was used throughout this project to assist with understanding the practical instructions, code implementation, troubleshooting, testing, interpreting experimental results, documentation, proofreading and formatting.
+
+Experimental results were obtained by running the corresponding scripts locally or by using the course-provided replay fixtures, as indicated in the repor
 
 
