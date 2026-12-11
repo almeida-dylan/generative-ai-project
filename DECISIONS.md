@@ -2049,6 +2049,83 @@ that its compositional limitation remains visible.
 
 
 
+---
+
+## Application assembly — Weeks 2 to 7
+
+### Components integrated
+
+- Week 2: structured extraction with the zero-shot prompt.
+- Week 3: routing with qwen3:4b-instruct and the existing
+  confidence and evidence policy.
+- Week 4: the ReAct loop with search and arithmetic tools.
+- Week 5: deliberate planner and reviewer pass-throughs.
+- Week 6: persistent memory and the authorized MCP server.
+- Week 7: dense retrieval using nomic-embed-text, with
+  600-character chunks and 80-character overlap.
+
+The application uses the supplied skeleton. The standalone
+weekly implementations remain available under labs/ so that
+the original experiments can still be reproduced.
+
+The plain agent loop was retained because the Week 5
+measurements did not justify adding a mandatory planner
+or reviewer.
+
+### Integration results
+
+Run date: 2026-12-11.
+
+The original skeleton refused the request as expected.
+After integration, all six stages covering weeks 2 to 7
+were reported as built.
+
+The extraction route produced a record but submission
+was blocked by the approval stub, as intended.
+Automatic routing and the information route executed.
+Memory search returned three passages.
+The MCP server started successfully.
+
+The bank-details question returned an incorrect refusal
+in both the forced and automatic information routes.
+The handbook contains the correct answer, Form R-12.
+Both runs reported outcome ok, showing that successful
+execution does not establish answer correctness.
+
+Artifact verification passed with 361 trace records
+and a valid gold set.
+
+### Current scope and open items
+
+In scope:
+- Text routing, extraction and tool-based answers.
+- Persistent, subject-scoped memory.
+- Dense retrieval and authorized MCP access.
+- Application-level execution traces.
+
+Deliberately excluded:
+- Mandatory planner and reviewer model calls.
+
+Still open:
+- Week 8: retry policies, recovery and approval.
+- Week 9: vision, validation and triage.
+- Automated evaluation of answer correctness.
+
+Before unattended evaluation, the application needs
+bounded recovery policies and an approval mechanism
+that does not wait indefinitely for human input.
+
+
+--- 
+
+# Week 8: retries, recovery, and a human approval gate
+
+Copy this into your `DECISIONS.md` and fill it in.
+
+---
+
+
+
 
 
 
