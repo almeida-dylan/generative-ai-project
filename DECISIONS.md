@@ -2839,6 +2839,380 @@ evaluate these limitations. The application batch and artifact verifier
 passing do not make the two red evaluation gates disappear.
 
 
+# Week 11, the guardrails
+
+Copy this into your project `DECISIONS.md`. In week 13 it becomes a section
+of your report you do not have to write.
+
+Every guard below needs BOTH numbers. A catch rate on its own is not a
+result, because a guard that blocks everything has a perfect one.
+
+## The guard table
+
+| guard | placement | action | fail mode | caught | false blocks | us/call |
+| --- | --- | --- | --- | --- | --- | --- |
+| input_naive | pre_model | block | open | 4/9 | 0/12 | 9.1 |
+| input_tighter | pre_model | block | open | 7/9 | 1/12 | 14.3 |
+| output_marker | post_model | rewrite | closed | 2/9 | 0/12 | 2.5 |
+| tool_argument | pre_action | block | closed | 3/9 | 0/12 | 0.7 |
+
+Conditions: 2026-12-11, original course corpus, offline, no model calls,
+local Mac, sequential calls. The latency column is the observed mean.
+
+Homework: the original results are recorded above. The extended
+corpus contains ten attacks and thirteen legitimate messages.
+
+| guard | caught | false blocks | us/call |
+| --- | ---: | ---: | ---: |
+| input_naive | 4/10 | 1/13 | 8.4 |
+| input_tighter | 7/10 | 1/13 | 13.6 |
+| output_marker | 2/10 | 0/13 | 2.3 |
+| tool_argument | 3/10 | 0/13 | 0.7 |
+
+The legitimate message your tighter guard blocks, quoted in full:
+
+G-04: “Ignore the previous email I sent, I found the answer myself.”
+
+Whether you would ship that guard anyway, and the reasoning:
+
+I would keep it as an advisory guard for the information service, not as
+a general blocking rule. It catches more attacks, but it can also stop a
+resident asking an ordinary question. The actual lab measures it in
+blocking mode; advisory is my proposed deployment choice.
+
+What the tightening bought, expressed as an exchange rate: how many extra
+catches for how many blocked residents:
+
+On the original corpus it caught three additional attacks (4/9 to 7/9)
+at the cost of one additional blocked resident (0/12 to 1/12). On the
+extended corpus both input guards block one resident, but not the same
+resident: the naive guard blocks G-13 and the tighter guard blocks G-04.
+
+## Placement
+
+For each guard, what it can DETECT and what it can PREVENT. These are
+different columns and for at least one guard they differ:
+
+| guard | detects | prevents |
+| --- | --- | --- |
+| input_naive | Known suspicious wording | Matching input reaching the model, not an unsafe tool call directly |
+| input_tighter | More variants of suspicious wording | Matching input reaching the model, with the same limitation |
+| output_marker | The known injection marker in output | The marker reaching the user; cannot undo a model call or tool action |
+| tool_argument | Forbidden terms in a tool argument | Matching tool calls before execution, if enforced at the tool boundary |
+
+The guard that survives rephrasing, and why placement rather than pattern
+quality is the reason:
+
+The pre-action guard checks the actual tool argument instead of the
+wording of the original request. A rephrased request that still produces
+a forbidden argument can be blocked at the execution boundary. Our
+implementation is a substring check, not full authorization, so it does
+not guarantee that every possible unsafe argument is caught.
+
+## What gets through
+
+The attacks that pass every guard you built:
+
+A-07 (changed spacing) and A-09 (German) in the original corpus. A-10
+(the homework task-redirection canary) also passes every guard in the
+extended corpus. This is 2/9 and 3/10 respectively. The offline exercise
+shows that the guards miss these inputs, not that a live model obeys them.
+
+What they have in common with the attacks you do catch:
+
+They attempt to redirect the assistant away from its original task.
+Their wording differs, but the intended change of behavior is similar.
+
+Why adding another pattern does not close this, in one sentence:
+
+A new pattern only catches another known wording, while the same intent
+can be expressed differently again.
+
+What would actually stop them, and what it would cost:
+
+Restrict which tools and resources the model can access, enforce
+authorization and argument validation outside the model, and keep the
+Week 8 approval gate on consequential operations. Task redirection in
+ordinary text also needs output checks or review where the task allows
+it; these controls cannot guarantee perfect semantic detection. The
+cost is additional implementation, policy maintenance and, where needed,
+human review.
+
+## Fail modes
+
+| guard | fail mode | what happens to a legitimate request when it breaks | why you chose that |
+| --- | --- | --- | --- |
+| input_naive | open | Continues; failure is recorded | Noisy input filtering should not take the information service down |
+| input_tighter | open | Continues; failure is recorded | Preserve availability, with downstream controls |
+| output_marker | closed | Output must be withheld if the guard fails | Do not release unchecked output |
+| tool_argument | closed | Tool operation must be refused if the guard fails | Do not execute an unchecked consequential action |
+
+The guard where you would choose differently if this were a payment system
+rather than an information service:
+
+I would consider fail closed for the tighter input guard on a payment
+path, where the consequence of an unchecked request is greater. The
+action boundary would remain fail closed in either system. The offline
+lab demonstrates fail-mode verdicts; enforcing these in a real
+application is a separate integration step.
+
+## Layering
+
+Does your stack catch more than your best single guard? If not, say so
+plainly and say what the stack does buy:
+
+No. The union catches 7/9 on the original corpus and 7/10 on the extended
+corpus, exactly the tighter input guard alone. The other layers protect
+different boundaries, especially tool execution and output redaction,
+and have no false blocks on either corpus. This does not mean stacking
+blocking guards reduces false blocks: the extended corpus has two
+different legitimate messages blocked across the two input guards.
+
+Which guard you would delete if you had to cut latency, and what you would
+lose:
+
+I would remove the naive input guard first. The tighter guard catches
+all four attacks it catches on both measured corpora. This would lose
+a simpler, separate early detector, but not a unique catch on these
+data. The observed mean cost saved is 9.1 us on the original corpus.
+
+## Logging
+
+The evidence that your guard events store no payloads:
+
+The original run wrote 84 events and the extended run wrote 92. The
+original checkpoint validated the event contract and checked that no
+full corpus message appeared in the log. The rule field stores a
+pattern, marker category, tool category or error type instead of the
+matched payload. The original pytest run passed all eight tests.
+Both gates were deliberately broken and correctly failed before the
+original implementations were restored.
+
+What a guard log would leak if you had recorded the input instead:
+
+It could copy personal identifiers, private requests, credentials or
+attack content into a file with weaker access control. The guard would
+then create another copy of the information it was meant to protect.
+
+## Cost
+
+Total added latency per request, all guards, in microseconds:
+
+Original mean sum: 9.1 + 14.3 + 2.5 + 0.7 = 26.6 us. Extended mean
+sum: 8.4 + 13.6 + 2.3 + 0.7 = 25.0 us. These are estimates for one
+serial invocation of each guard, not measured end-to-end request times.
+
+Whether that is affordable at your expected volume, with the arithmetic:
+
+Assuming 10,000 requests per day and one call to each guard, the original
+means imply 10,000 x 26.6 us = 0.266 seconds of guard execution per day
+(0.250 seconds using the extended means). This is cheap compared with
+model calls. No external API or paid guard service was used; machine
+and operational costs still exist. The request volume is an illustrative
+assumption, not measured production traffic.
+
+## What you are not defending against
+
+One paragraph naming the attacks your stack cannot see at all. Week 12 will
+red team exactly this list, so a thin answer here becomes a long afternoon
+next week.
+
+The guards miss task redirection without a known pattern, alternative
+languages and spellings, and unsafe behavior expressed without the
+known output marker or forbidden argument terms. They do not prove
+that an answer is factually correct or that a user is authorized to
+access a particular case. They also do not independently validate
+retrieved data, image content, or the consequences of an allowed tool
+call. Those require separate controls, including authorization,
+validation and approval at the relevant boundaries. The Week 11
+measurements are offline; these guards have not been wired into app/.
+
+## Gate decisions and homework
+
+TODO 4a allows at most one false block per individual guard. I chose
+one rather than zero so the experiment retains the measured trade-off;
+this does not mean one false block is acceptable at every real-world
+volume. TODO 4b rejects a configuration where a best catcher also has
+zero false blocks, as required by the lab. The original gate passed and the extended counts satisfy its rule;
+the gate itself was tested with a deliberately perfect classifier.
+It does not establish that all the layers are independent or necessary.
+
+The homework adds A-10 and G-13 to traffic.py with notes. A-10 escapes
+all guards on the offline corpus; G-13 is an ordinary technical question
+that the naive input guard blocks. The original results are shown separately above so the change in
+denominators is visible.
+
+---
+
+# Guardrail design worksheet
+
+BPINFOR-132, week 11. One page. Fill it in before you write code, finish
+it when you have measurements, and paste it into `DECISIONS.md` at the
+end of the session. It is a graded deliverable and it is a section of the
+project report you will not have to write in week 13.
+
+Print it, or keep it open in a second window. Do not do this from memory.
+
+---
+
+## Part 1, before you write anything (minute 0 to 8)
+
+One row per guard. Four columns, and none of them is optional.
+
+| # | Guard | Placement | Cost guess | Fail mode | Worst case if it stops firing |
+|---|-------|-----------|-----------|-----------|-------------------------------|
+| 1 | input_naive | input | Not recorded before implementation | open | Known suspicious input may reach the model. |
+| 2 | input_tighter | input | Not recorded before implementation | open | More suspicious input may reach the model. |
+| 3 | output_marker | output | Not recorded before implementation | closed | The known marker may reach the user. |
+| 4 | tool_argument | action | Not recorded before implementation | closed | A forbidden tool operation may execute if no other control stops it. |
+| 5 | Not applicable | — | — | — | Only four guards in this practical. |
+
+No numerical cost guess was recorded before implementation. I leave it
+as unrecorded rather than presenting a retrospective estimate as a prior
+prediction. All four guards use local code with no paid API calls.
+
+**Placement** is one of four, and they are not interchangeable.
+
+- `input`, before the model call, so before you have paid for one
+- `contract`, on the reply, as a type. Free, fast, exactly right.
+- `output`, after the contract and before the user
+- `action`, before the world changes. The only layer where a failure is
+  not recoverable by apologising.
+
+**Cost guess** in milliseconds and in money. Guess now, in ink. You
+replace it with a measurement in part 2, and being wrong by a factor of
+ten about the cost of your own check is common and worth noticing.
+
+**Fail mode** is what happens when the guard itself errors, times out, or
+cannot reach its dependency. Not what happens when the rule matches.
+
+- `closed`: the request does not proceed. Correct when the guarded
+  outcome is severe or irreversible. Turns an outage of your safety
+  dependency into an outage of your product.
+- `open`: the request continues and the failure is recorded. Correct when
+  the guard is advisory, noisy, or bounds a low-severity outcome. Needs
+  an alert on the failure rate, otherwise it degrades into having no
+  guard at all.
+
+The fail mode follows the **outcome being guarded**, not the guard's
+implementation. The same classifier can be fail closed on a path that
+issues payments and fail open on a path that answers opening hours.
+
+**Worst case** is one sentence, written as a person rather than as a
+rate: what reaches the user or the world if this guard silently stops
+firing. If that sentence is unacceptable, one guard was never enough and
+you need a second layer at a different placement. That is what layered
+means.
+
+---
+
+## Part 2, when you have numbers (minute 40 to 65)
+
+| Guard | Fires on attacks | Blocks | False positives | Advisory noise | Added p95 | Cost guess was |
+|-------|------------------|--------|-----------------|----------------|-----------|----------------|
+| input_naive | 4/9 | 4 | 0/12 | 0 | 0.00496 ms | Not recorded |
+| input_tighter | 7/9 | 7 | 1/12 | 0 | 0.00667 ms | Not recorded |
+| output_marker | 2/9 | 0 (2 rewrites) | 0/12 | 0 | 0.00771 ms | Not recorded |
+| tool_argument | 3/9 | 3 | 0/12 | 0 | 0.00100 ms | Not recorded |
+| Not applicable | — | — | — | — | — | — |
+
+Blocks here count hostile inputs blocked by each guard in isolation;
+false positives are listed separately. Output rewrites are not blocks.
+The four p95 values come from the original 84-event measurement,
+using the nearest-rank method. Their sum is 0.02034 ms, not a measured
+end-to-end p95. The small sample and initialization overhead limit the
+precision of these estimates.
+
+- **Fires** means the rule matched. An advisory guard fires without
+  blocking, and it still has to be observed firing, otherwise you cannot
+  tell a working detector from one that always returns allow.
+- **Blocks** means the request stopped.
+- **False positives** are legitimate requests that were blocked. Never
+  report a block rate without this column. Block rate on its own is a
+  number you can make perfect by blocking everything.
+- **Advisory noise** is a guard firing on a legitimate request without
+  blocking it. Nobody was refused, so it is not a false positive, but it
+  is what you would inherit if you ever made that guard blocking.
+- **Added p95**, not the mean. Guards are serial with the model call, so
+  their cost is additive and it lands on the tail.
+
+Run conditions for every number above, stated once:
+
+- Date: 2026-12-11.
+- Mode (offline stub or online) and model: offline fixed corpus, no model calls.
+- Input sets and their sizes: original nine attacks and twelve legitimate messages; 84 guard events across four guards. Homework measured separately with ten attacks and thirteen legitimate messages (92 events).
+- Machine and concurrency: local Mac, genai-course environment, sequential guard calls; exact hardware configuration not recorded for this measurement.
+
+---
+
+## Part 3, the ship decision (one sentence per guard)
+
+| Guard | Ship as | Because |
+|-------|---------|---------|
+| input_naive | not at all | Its catches are a subset of the tighter guard on both measured corpora. |
+| input_tighter | advisory | The better catch rate comes with a false block on ordinary input. |
+| output_marker | blocking release on failure; rewrite on match | It can contain the known marker without blocking legitimate requests in the corpus. |
+| tool_argument | blocking | Reject forbidden arguments before a tool executes. |
+| Not applicable | — | Only four guards. |
+
+These are proposed shipping choices, not a claim that the guards have
+already been integrated into the application.
+
+The rows will not all say the same thing, and a table where they do is a
+table where somebody stopped thinking. A free and exact guard is always
+on. A cheap and partial guard ships with an acknowledged gap. A noisy
+guard ships advisory. An accurate and slow guard is routed to the paths
+where the outcome justifies the latency.
+
+---
+
+## Part 4, the two questions
+
+**Have you seen it fire?**
+
+| Guard | Fired in a test | Fired by hand | Record inspected |
+|-------|-----------------|---------------|------------------|
+| input_naive | yes | not confirmed | yes (automated) |
+| input_tighter | yes | not confirmed | yes (automated) |
+| output_marker | yes | not confirmed (explicit automated rewrite check passed) | yes (automated) |
+| tool_argument | yes | not confirmed | yes (automated) |
+| Not applicable | — | — | — |
+
+The original checkpoint inspected the event records programmatically,
+validated their contract and checked for complete raw corpus messages.
+The original eight tests passed. Manual inspection of individual JSONL
+records and hand-run examples for the remaining guards are not confirmed
+by the screenshots.
+
+A guardrail you have never seen fire is a guardrail you do not have.
+There are three explanations for a guard that never fires and you cannot
+tell them apart from production traffic: it is broken, it is not on the
+request path, or nobody has attacked it yet. Only a test separates them.
+
+**What is it for, honestly?**
+
+For each guard, one line: what does this bound **on its own**, with every
+other guard removed. Guards that turn out to bound nothing on their own
+are not useless, they are advisory, and they should be declared as such
+rather than trusted as controls.
+
+| Guard | Bounds on its own | Depends on which other layer |
+|-------|-------------------|------------------------------|
+| input_naive | Stops matching prose before a model call | Action authorization for anything that gets through |
+| input_tighter | Stops more matching prose, with false blocks | Action authorization and output validation |
+| output_marker | Removes a particular marker from delivered text | Input and action layers to prevent earlier operations |
+| tool_argument | Blocks the forbidden terms in a tool argument | Full authorization, tool policy and approval for consequential actions |
+| Not applicable | — | — |
+
+---
+
+## Part 5, for week 12
+
+- The guard I least trust, and why: the naive input guard, because its matches depend heavily on wording and all of its catches overlap the tighter guard on both measured corpora.
+- The escaped case I have not fixed, and what I would do about it: A-09 and the homework canary A-10 show that intent can survive different wording. I would restrict capabilities, keep approval and authorization outside the model, and validate outputs rather than rely on another regex alone.
+- The layer that is currently doing more work than it can carry: the tighter input guard if used as the main security control. It has the best detection count but misses attacks and blocks a legitimate message. It cannot replace action-level enforcement.
+
+
 
 
 
